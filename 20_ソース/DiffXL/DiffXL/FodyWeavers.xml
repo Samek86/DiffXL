@@ -2,7 +2,11 @@
 <Weavers xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="FodyWeavers.xsd">
   <Costura>
-    <ExcludeAssemblies>OpenCvSharpExtern|opencv_videoio_ffmpeg4100_64|opencv_videoio_ffmpeg4100</ExcludeAssemblies>
+    <ExcludeAssemblies>
+      OpenCvSharpExtern
+      opencv_videoio_ffmpeg4100_64
+      opencv_videoio_ffmpeg4100
+    </ExcludeAssemblies>
     <!--
       マネージ依存（YamlDotNet / OpenCvSharp 等）は Costura で exe に埋め込む。
       OpenCV ネイティブは OpenCvSharpExtern.dll（x64）のみ EmbeddedResource で exe に含め、
