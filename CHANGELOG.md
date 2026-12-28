@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+## [0.2.0-beta.3] - 2026-12-29
+
+### Fixed
+
+- exe サイズを削減（99.5MB → 約 38MB）。OpenCV ネイティブ DLL が無圧縮と Costura 圧縮の二重埋め込みになっていたのを解消し、gzip 圧縮で一度だけ埋め込むようにした。x64 専用として x86 ネイティブと動画用 ffmpeg DLL もビルド出力から除去
+
 ## [0.2.0-beta.2] - 2026-12-29
 
 ### Added
@@ -111,7 +117,8 @@
 - 本バージョンは **ベータ版** です。API・比較結果・UI は今後変更される可能性があります。
 - 対象は Windows x64 / `.xlsx` のみです（後続の 0.2.0-beta.1 で Excel 必須を撤廃）。
 
-[Unreleased]: https://github.com/Samek86/DiffXL/compare/v0.2.0-beta.2...HEAD
+[Unreleased]: https://github.com/Samek86/DiffXL/compare/v0.2.0-beta.3...HEAD
+[0.2.0-beta.3]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.3
 [0.2.0-beta.2]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.2
 [0.2.0-beta.1]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.1
 [0.1.0-beta.1]: https://github.com/Samek86/DiffXL/releases/tag/v0.1.0-beta.1

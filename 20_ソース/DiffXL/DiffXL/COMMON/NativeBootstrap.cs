@@ -1,5 +1,7 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 
@@ -99,6 +101,12 @@ namespace DiffXL.COMMON
                 }
 
                 string fileName = resourceName.Substring(EmbeddedPrefix.Length);
+                bool gzipped = fileName.EndsWith(".gz", StringComparison.OrdinalIgnoreCase);
+                if (gzipped)
+                {
+                    fileName = fileName.Substring(0, fileName.Length - 3);
+                }
+
                 if (!IsNativeCandidate(fileName))
                 {
                     continue;
@@ -114,10 +122,13 @@ namespace DiffXL.COMMON
                             continue;
                         }
 
-                        if (File.Exists(dest))
+                        long expectedLength = gzipped
+                            ? ReadEmbeddedLength(asm, fileName)
+                            : stream.Length;
+                        if (File.Exists(dest) && expectedLength > 0)
                         {
                             FileInfo destInfo = new FileInfo(dest);
-                            if (destInfo.Length == stream.Length)
+                            if (destInfo.Length == expectedLength)
                             {
                                 // 同一サイズなら展開済みとみなす（起動高速化）
                                 continue;
@@ -126,7 +137,17 @@ namespace DiffXL.COMMON
 
                         using (FileStream fs = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.Read))
                         {
-                            stream.CopyTo(fs);
+                            if (gzipped)
+                            {
+                                using (GZipStream gz = new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true))
+                                {
+                                    gz.CopyTo(fs);
+                                }
+                            }
+                            else
+                            {
+                                stream.CopyTo(fs);
+                            }
                         }
 
                         Log.Debug("Native DLL を埋め込みから展開: " + fileName);
@@ -136,6 +157,39 @@ namespace DiffXL.COMMON
                 {
                     Log.Debug("埋め込み展開失敗 " + fileName + ": " + ex.Message);
                 }
+            }
+        }
+
+        /// <summary>
+        /// gzip 埋め込みの元サイズ（DiffXL.native.&lt;file&gt;.len）を読む。無ければ -1。
+        /// </summary>
+        private static long ReadEmbeddedLength(Assembly asm, string fileName)
+        {
+            try
+            {
+                using (Stream stream = asm.GetManifestResourceStream(EmbeddedPrefix + fileName + ".len"))
+                {
+                    if (stream == null)
+                    {
+                        return -1;
+                    }
+
+                    using (StreamReader reader = new StreamReader(stream))
+                    {
+                        long length;
+                        return long.TryParse(
+                            reader.ReadToEnd().Trim(),
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture,
+                            out length)
+                            ? length
+                            : -1;
+                    }
+                }
+            }
+            catch
+            {
+                return -1;
             }
         }
 

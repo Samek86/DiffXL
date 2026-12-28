@@ -271,11 +271,30 @@
     x64 は OpenCvSharpExtern のみ埋め込む。
     opencv_videoio_ffmpeg* は動画 I/O 用で、本アプリは静止画比較（ImRead 等）のみのため不要。
   -->
+  <!--
+    ネイティブ DLL は gzip 圧縮して埋め込む（61.7MB -> 約 25MB）。
+    実行時に NativeBootstrap が AppData\native へ展開する。
+    .len は展開済み判定用の元サイズ。
+  -->
   <ItemGroup Condition="Exists('$(OpenCvNativeDir)OpenCvSharpExtern.dll')">
-    <EmbeddedResource Include="$(OpenCvNativeDir)OpenCvSharpExtern.dll">
-      <LogicalName>DiffXL.native.OpenCvSharpExtern.dll</LogicalName>
+    <EmbeddedResource Include="$(IntermediateOutputPath)OpenCvSharpExtern.dll.gz">
+      <LogicalName>DiffXL.native.OpenCvSharpExtern.dll.gz</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(IntermediateOutputPath)OpenCvSharpExtern.dll.gz.len">
+      <LogicalName>DiffXL.native.OpenCvSharpExtern.dll.len</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <Target Name="CompressNativeDll" BeforeTargets="CoreCompile"
+          Condition="Exists('$(OpenCvNativeDir)OpenCvSharpExtern.dll')"
+          Inputs="$(OpenCvNativeDir)OpenCvSharpExtern.dll"
+          Outputs="$(IntermediateOutputPath)OpenCvSharpExtern.dll.gz">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\tools\compress-native.ps1&quot; -Source &quot;$(OpenCvNativeDir)OpenCvSharpExtern.dll&quot; -Dest &quot;$(IntermediateOutputPath)OpenCvSharpExtern.dll.gz&quot;" />
+  </Target>
+  <!-- x64 専用: NuGet がコピーする x86 ネイティブと動画用 ffmpeg は出力から除く -->
+  <Target Name="RemoveNonX64Native" AfterTargets="Build">
+    <RemoveDir Directories="$(OutputPath)dll\x86" Condition="Exists('$(OutputPath)dll\x86')" />
+    <Delete Files="$(OutputPath)dll\x64\opencv_videoio_ffmpeg4100_64.dll" Condition="Exists('$(OutputPath)dll\x64\opencv_videoio_ffmpeg4100_64.dll')" />
+  </Target>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\NuGet\Microsoft.NuGet.targets" Condition="Exists('$(MSBuildExtensionsPath)\Microsoft\NuGet\Microsoft.NuGet.targets')" />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
