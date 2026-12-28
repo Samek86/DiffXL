@@ -336,7 +336,7 @@
                             </ToggleButton.Template>
                         </ToggleButton>
                         <ContentPresenter
-                            Margin="10,0,32,0"
+                            Margin="8,0,32,0"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
                             IsHitTestVisible="False"
@@ -355,7 +355,7 @@
                                 x:Name="DropDown"
                                 MinWidth="{TemplateBinding ActualWidth}"
                                 MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                Margin="0,2,0,0"
+                                Margin="0,4,0,0"
                                 Background="#FFFFFFFF"
                                 BorderBrush="#FFD1D5DB"
                                 BorderThickness="1"
@@ -368,7 +368,7 @@
                                         ShadowDepth="2"
                                         Color="#FF000000" />
                                 </Border.Effect>
-                                <ScrollViewer Margin="2" CanContentScroll="True">
+                                <ScrollViewer Margin="4" CanContentScroll="True">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
                             </Border>

@@ -8,7 +8,7 @@
     d:DesignHeight="200"
     d:DesignWidth="480">
     <Border
-        Margin="0,0,0,12"
+        Margin="0,0,0,8"
         Padding="8"
         Background="#FFFFFFFF"
         BorderBrush="#FFD1D5DB"
@@ -34,8 +34,8 @@
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border
-                            Margin="0,0,0,3"
-                            Padding="4,3"
+                            Margin="0,0,0,4"
+                            Padding="4,4"
                             Background="{Binding RowBackground}"
                             BorderBrush="{Binding RowBorder}"
                             BorderThickness="1"
@@ -61,8 +61,8 @@
                                         <DataTemplate>
                                             <Border
                                                 MinWidth="48"
-                                                Margin="0,0,3,0"
-                                                Padding="6,3"
+                                                Margin="0,0,4,0"
+                                                Padding="4,4"
                                                 Background="{Binding CellBackground}"
                                                 BorderBrush="#FFE5E7EB"
                                                 BorderThickness="1"

@@ -13,7 +13,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0" Margin="4,6,4,2">
+        <StackPanel Grid.Row="0" Margin="4,4,4,4">
             <iconPacks:PackIconPhosphorIcons
                 Kind="MapTrifold"
                 Width="16"
@@ -31,7 +31,7 @@
         <Border
             x:Name="MapBorder"
             Grid.Row="1"
-            Margin="6,0,6,4"
+            Margin="4,0,4,4"
             Background="#FFF3F4F6"
             BorderBrush="#FFD97706"
             BorderThickness="2"
@@ -47,13 +47,13 @@
                 Background="Transparent"
                 IsHitTestVisible="True" />
         </Border>
-        <StackPanel Grid.Row="2" Margin="4,0,4,6" HorizontalAlignment="Center">
+        <StackPanel Grid.Row="2" Margin="4,0,4,4" HorizontalAlignment="Center">
             <iconPacks:PackIconPhosphorIcons
                 Kind="CursorClick"
                 Width="12"
                 Height="12"
                 HorizontalAlignment="Center"
-                Margin="0,0,0,2"
+                Margin="0,0,0,4"
                 Foreground="#FF6B7280" />
             <TextBlock
                 x:Name="HintText"

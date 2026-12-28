@@ -1,0 +1,97 @@
+<UserControl
+    x:Class="DiffXL.VIEW.Controls.DiffListPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{StaticResource Brush.BgPanel}">
+    <DockPanel>
+        <Border
+            DockPanel.Dock="Top"
+            Padding="8,4"
+            BorderBrush="{StaticResource Brush.Border}"
+            BorderThickness="0,0,0,1">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock
+                        Text="差分一覧"
+                        FontWeight="SemiBold"
+                        VerticalAlignment="Center"
+                        Margin="0,0,8,0"
+                        Foreground="{StaticResource Brush.Text}" />
+                    <TextBlock
+                        x:Name="CountText"
+                        Text="このシート 0件"
+                        VerticalAlignment="Center"
+                        Foreground="{StaticResource Brush.TextMuted}" />
+                </StackPanel>
+                <StackPanel
+                    DockPanel.Dock="Right"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center">
+                    <ToggleButton
+                        x:Name="FilterAll"
+                        Style="{StaticResource ToolBarToggleButtonStyle}"
+                        Content="すべて"
+                        Margin="0,0,4,0"
+                        IsChecked="True"
+                        Click="Filter_Click" />
+                    <ToggleButton
+                        x:Name="FilterChanged"
+                        Style="{StaticResource ToolBarToggleButtonStyle}"
+                        Content="変更"
+                        Margin="0,0,4,0"
+                        Click="Filter_Click" />
+                    <ToggleButton
+                        x:Name="FilterLeftOnly"
+                        Style="{StaticResource ToolBarToggleButtonStyle}"
+                        Content="左側のみ"
+                        Margin="0,0,4,0"
+                        Click="Filter_Click" />
+                    <ToggleButton
+                        x:Name="FilterRightOnly"
+                        Style="{StaticResource ToolBarToggleButtonStyle}"
+                        Content="右側のみ"
+                        Margin="0,0,4,0"
+                        Click="Filter_Click" />
+                    <Button
+                        x:Name="CollapseButton"
+                        Style="{StaticResource ToolBarButtonStyle}"
+                        Content="折りたたむ"
+                        Margin="8,0,0,0"
+                        ToolTip="差分一覧を折りたたむ (Ctrl+L)"
+                        Click="Collapse_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <ListView
+            x:Name="RowsList"
+            BorderThickness="0"
+            SelectionMode="Single"
+            VirtualizingPanel.IsVirtualizing="True"
+            VirtualizingPanel.VirtualizationMode="Recycling"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            SelectionChanged="RowsList_SelectionChanged"
+            PreviewKeyDown="RowsList_PreviewKeyDown">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="種類" Width="104">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border
+                                    BorderBrush="{Binding KindBrush}"
+                                    BorderThickness="4,0,0,0"
+                                    Padding="4,0,0,0">
+                                    <TextBlock Text="{Binding KindLabel}" />
+                                </Border>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="シート" Width="144" DisplayMemberBinding="{Binding SheetLabel}" />
+                    <GridViewColumn Header="位置" Width="96" DisplayMemberBinding="{Binding PositionLabel}" />
+                    <GridViewColumn Header="左側の内容" Width="320" DisplayMemberBinding="{Binding LeftText}" />
+                    <GridViewColumn Header="右側の内容" Width="320" DisplayMemberBinding="{Binding RightText}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</UserControl>

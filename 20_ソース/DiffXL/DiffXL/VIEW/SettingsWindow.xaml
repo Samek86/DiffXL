@@ -17,11 +17,11 @@
                 x:Name="BtnCancel"
                 MinWidth="88"
                 Margin="0,0,8,0"
-                Padding="12,6"
+                Padding="8,4"
                 IsCancel="True"
                 Click="BtnCancel_Click">
                 <StackPanel Orientation="Horizontal">
-                    <iconPacks:PackIconPhosphorIcons Kind="X" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                    <iconPacks:PackIconPhosphorIcons Kind="X" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                     <TextBlock Text="キャンセル" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
@@ -29,11 +29,11 @@
                 x:Name="BtnSave"
                 Style="{StaticResource PrimaryButtonStyle}"
                 MinWidth="88"
-                Padding="12,6"
+                Padding="8,4"
                 IsDefault="True"
                 Click="BtnSave_Click">
                 <StackPanel Orientation="Horizontal">
-                    <iconPacks:PackIconPhosphorIcons Kind="FloppyDisk" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="White" />
+                    <iconPacks:PackIconPhosphorIcons Kind="FloppyDisk" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="White" />
                     <TextBlock Text="保存" VerticalAlignment="Center" Foreground="White" FontWeight="SemiBold" />
                 </StackPanel>
             </Button>
@@ -41,7 +41,7 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                     <iconPacks:PackIconPhosphorIcons Kind="Palette" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.Accent}" />
                     <TextBlock
                         FontSize="16"
@@ -50,7 +50,7 @@
                         Text="差分強調" />
                 </StackPanel>
 
-                <Grid Margin="0,0,0,12">
+                <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
@@ -59,12 +59,12 @@
                     <TextBox
                         x:Name="ColorTextBox"
                         Grid.Column="1"
-                        Padding="6,4"
+                        Padding="4,4"
                         Text="#FFFF00"
                         TextChanged="ColorOrOpacity_Changed" />
                 </Grid>
 
-                <Grid Margin="0,0,0,12">
+                <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
@@ -89,7 +89,7 @@
                         Text="50%" />
                 </Grid>
 
-                <Grid Margin="0,0,0,12">
+                <Grid Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="120" />
                         <ColumnDefinition Width="*" />
@@ -112,7 +112,7 @@
                     IsChecked="True"
                     ToolTip="Diff.HighlightEnabled — 画像・セル共通の初期 ON/OFF" />
 
-                <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
                     <iconPacks:PackIconPhosphorIcons Kind="Images" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.Accent}" />
                     <TextBlock
                         FontSize="16"
@@ -130,7 +130,7 @@
                     <TextBox
                         x:Name="ImageBorderColorTextBox"
                         Grid.Column="1"
-                        Padding="6,4"
+                        Padding="4,4"
                         Text="#FFFF0000"
                         TextChanged="ImageHighlight_Changed"
                         ToolTip="Diff.ImageHighlightBorderColor — 既定 不透明赤" />
@@ -145,7 +145,7 @@
                     <TextBox
                         x:Name="ImageFillColorTextBox"
                         Grid.Column="1"
-                        Padding="6,4"
+                        Padding="4,4"
                         Text="#FFFF00"
                         TextChanged="ImageHighlight_Changed"
                         ToolTip="画像塗りの RGB（α は下のスライダー）" />
@@ -186,7 +186,7 @@
                     <TextBox
                         x:Name="ImageBorderThicknessBox"
                         Grid.Column="1"
-                        Padding="6,4"
+                        Padding="4,4"
                         Text="3"
                         ToolTip="Diff.ImageHighlightBorderThickness — 0〜32（既定 3）" />
                 </Grid>
@@ -214,7 +214,7 @@
                     </Border>
                 </Grid>
 
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                     <iconPacks:PackIconPhosphorIcons Kind="ArrowsDownUp" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.Accent}" />
                     <TextBlock
                         FontSize="16"
@@ -257,13 +257,13 @@
                     <TextBox
                         x:Name="SyncPollFallbackMsBox"
                         Grid.Column="1"
-                        Padding="6,4"
+                        Padding="4,4"
                         Text="250"
                         ToolTip="100〜1000（既定 250）" />
                 </Grid>
 
                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                    <iconPacks:PackIconPhosphorIcons Kind="Info" Width="14" Height="14" Margin="0,2,6,0" VerticalAlignment="Top" Foreground="#6B7280" />
+                    <iconPacks:PackIconPhosphorIcons Kind="Info" Width="14" Height="14" Margin="0,4,4,0" VerticalAlignment="Top" Foreground="#6B7280" />
                     <TextBlock
                         Foreground="#6B7280"
                         TextWrapping="Wrap"

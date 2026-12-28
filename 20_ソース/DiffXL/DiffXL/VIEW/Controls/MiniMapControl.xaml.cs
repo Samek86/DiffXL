@@ -21,6 +21,7 @@ namespace DiffXL.VIEW.Controls
         /// <summary>描画・クリック用に並べた差分（OrderHint 順）。</summary>
         private List<DiffItem> _orderedItems = new List<DiffItem>();
         private StreamKindFilter _kindFilter = StreamKindFilter.All;
+        private DiffChangeFilter _changeFilter = DiffChangeFilter.All;
         private readonly List<SheetSegment> _segments = new List<SheetSegment>();
         private List<string> _forcedSheetOrder = new List<string>();
         private bool _dragging;
@@ -105,6 +106,25 @@ namespace DiffXL.VIEW.Controls
                 }
 
                 _kindFilter = value;
+                UpdateHintText();
+                ScheduleRebuild();
+            }
+        }
+
+        /// <summary>
+        /// 差分の向きフィルタ（変更/左側のみ/右側のみ）。マーカー描画だけを絞る。
+        /// </summary>
+        public DiffChangeFilter ChangeFilter
+        {
+            get { return _changeFilter; }
+            set
+            {
+                if (_changeFilter == value)
+                {
+                    return;
+                }
+
+                _changeFilter = value;
                 UpdateHintText();
                 ScheduleRebuild();
             }
@@ -784,7 +804,7 @@ namespace DiffXL.VIEW.Controls
                 RebuildOrderedItems();
             }
 
-            if (_kindFilter == StreamKindFilter.All)
+            if (_kindFilter == StreamKindFilter.All && _changeFilter == DiffChangeFilter.All)
             {
                 return _orderedItems ?? new List<DiffItem>();
             }
@@ -798,7 +818,10 @@ namespace DiffXL.VIEW.Controls
             for (int i = 0; i < _orderedItems.Count; i++)
             {
                 DiffItem item = _orderedItems[i];
-                if (ItemMatchesKindFilter(item, _kindFilter))
+                if (ItemMatchesKindFilter(item, _kindFilter)
+                    && DiffChangeClassifier.Matches(
+                        _changeFilter,
+                        DiffChangeClassifier.ClassifyItem(item)))
                 {
                     list.Add(item);
                 }

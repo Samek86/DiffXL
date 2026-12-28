@@ -331,8 +331,10 @@ namespace DiffXL.LOGIC.Diff
                     }
                 case ContentBlockKind.LooseRow:
                     {
+                        // セルは横並び（WrapPanel）。1 段に約 3 セルとして段数を推定
                         int cells = block.Cells != null ? block.Cells.Count : 1;
-                        return outer + 22 + Math.Max(1, cells) * 34;
+                        int lines = Math.Max(1, (Math.Max(1, cells) + 2) / 3);
+                        return outer + 18 + lines * 34;
                     }
                 case ContentBlockKind.Image:
                     return outer + EstimateImageHeight(block.Image);

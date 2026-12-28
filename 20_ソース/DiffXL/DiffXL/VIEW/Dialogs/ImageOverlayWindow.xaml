@@ -30,7 +30,7 @@
                     x:Name="BtnLeft"
                     Grid.Column="0"
                     Style="{StaticResource ToolBarToggleButtonStyle}"
-                    Margin="0,0,6,0"
+                    Margin="0,0,4,0"
                     HorizontalAlignment="Stretch"
                     Click="BtnLeft_Click"
                     ToolTip="左画像を前面に表示">
@@ -39,7 +39,7 @@
                             Kind="ArrowFatLeft"
                             Width="14"
                             Height="14"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             VerticalAlignment="Center"
                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
                         <TextBlock
@@ -54,7 +54,7 @@
                     Grid.Column="1"
                     Style="{StaticResource PrimaryButtonStyle}"
                     MinWidth="120"
-                    Padding="12,6"
+                    Padding="8,4"
                     MinHeight="30"
                     FontSize="12"
                     Click="BtnToggle_Click"
@@ -64,7 +64,7 @@
                             Kind="ArrowsLeftRight"
                             Width="14"
                             Height="14"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             VerticalAlignment="Center"
                             Foreground="White" />
                         <TextBlock Text="切替 (F5)" VerticalAlignment="Center" Foreground="White" FontWeight="SemiBold" />
@@ -74,7 +74,7 @@
                     x:Name="BtnRight"
                     Grid.Column="2"
                     Style="{StaticResource ToolBarToggleButtonStyle}"
-                    Margin="6,0,0,0"
+                    Margin="4,0,0,0"
                     HorizontalAlignment="Stretch"
                     Click="BtnRight_Click"
                     ToolTip="右画像を前面に表示">
@@ -83,7 +83,7 @@
                             Kind="ArrowFatRight"
                             Width="14"
                             Height="14"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             VerticalAlignment="Center"
                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
                         <TextBlock
@@ -115,40 +115,40 @@
                     <Button
                         x:Name="BtnCenter"
                         Style="{StaticResource ToolBarButtonStyle}"
-                        Margin="0,0,6,0"
+                        Margin="0,0,4,0"
                         Click="BtnCenter_Click"
                         ToolTip="画像を中央に表示">
                         <StackPanel Orientation="Horizontal">
-                            <iconPacks:PackIconPhosphorIcons Kind="Crosshair" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <iconPacks:PackIconPhosphorIcons Kind="Crosshair" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock Text="中央" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button
                         x:Name="Btn100"
                         Style="{StaticResource ToolBarButtonStyle}"
-                        Margin="0,0,6,0"
+                        Margin="0,0,4,0"
                         Click="Btn100_Click"
                         ToolTip="100% 表示">
                         <StackPanel Orientation="Horizontal">
-                            <iconPacks:PackIconPhosphorIcons Kind="FrameCorners" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <iconPacks:PackIconPhosphorIcons Kind="FrameCorners" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock Text="100%" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <Button
                         x:Name="BtnFit"
                         Style="{StaticResource ToolBarButtonStyle}"
-                        Margin="0,0,6,0"
+                        Margin="0,0,4,0"
                         Click="BtnFit_Click"
                         ToolTip="ウィンドウに合わせて表示">
                         <StackPanel Orientation="Horizontal">
-                            <iconPacks:PackIconPhosphorIcons Kind="CornersOut" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <iconPacks:PackIconPhosphorIcons Kind="CornersOut" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock Text="Fit" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                     <ToggleButton
                         x:Name="BtnOverlap"
                         Style="{StaticResource ToolBarToggleButtonStyle}"
-                        Margin="0,0,6,0"
+                        Margin="0,0,4,0"
                         Click="BtnOverlap_Click"
                         ToolTip="半透明で左右を重ねて表示">
                         <StackPanel Orientation="Horizontal">
@@ -156,7 +156,7 @@
                                 Kind="Stack"
                                 Width="14"
                                 Height="14"
-                                Margin="0,0,6,0"
+                                Margin="0,0,4,0"
                                 VerticalAlignment="Center"
                                 Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
                             <TextBlock
@@ -168,11 +168,11 @@
                     <Button
                         x:Name="BtnRealign"
                         Style="{StaticResource ToolBarButtonStyle}"
-                        Margin="0,0,12,0"
+                        Margin="0,0,8,0"
                         Click="BtnRealign_Click"
                         ToolTip="OpenCV で位置合わせをやり直す">
                         <StackPanel Orientation="Horizontal">
-                            <iconPacks:PackIconPhosphorIcons Kind="ArrowsClockwise" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <iconPacks:PackIconPhosphorIcons Kind="ArrowsClockwise" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                             <TextBlock Text="再合わせ" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -180,7 +180,7 @@
                     <Button
                         Style="{StaticResource ToolBarButtonStyle}"
                         MinWidth="32"
-                        Padding="6,6"
+                        Padding="4,4"
                         Margin="0,0,4,0"
                         Click="BtnZoomMinus_Click"
                         ToolTip="縮小">
@@ -199,7 +199,7 @@
                     <Button
                         Style="{StaticResource ToolBarButtonStyle}"
                         MinWidth="32"
-                        Padding="6,6"
+                        Padding="4,4"
                         Margin="0,0,8,0"
                         Click="BtnZoomPlus_Click"
                         ToolTip="拡大">
@@ -215,7 +215,7 @@
                         TextAlignment="Center" />
                     <TextBlock
                         x:Name="StatusText"
-                        Margin="12,0,0,0"
+                        Margin="8,0,0,0"
                         VerticalAlignment="Center"
                         Foreground="{StaticResource Brush.TextMuted}"
                         TextTrimming="CharacterEllipsis"
@@ -226,7 +226,7 @@
                     DockPanel.Dock="Right"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
-                    Margin="12,0,0,0"
+                    Margin="8,0,0,0"
                     Foreground="{StaticResource Brush.TextMuted}"
                     FontSize="11"
                     Text="F5:切替  矢印:微調整(Shift×10)  Ctrl+Wheel:拡大  ドラッグ:移動" />
@@ -241,7 +241,7 @@
                         Kind="Info"
                         Width="12"
                         Height="12"
-                        Margin="0,0,6,0"
+                        Margin="0,0,4,0"
                         VerticalAlignment="Center"
                         Foreground="{StaticResource Brush.TextMuted}" />
                     <TextBlock
@@ -303,7 +303,7 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         MinWidth="280"
-                        Padding="28,24">
+                        Padding="28,16">
                         <StackPanel>
                             <iconPacks:PackIconPhosphorIcons
                                 Kind="SpinnerGap"
@@ -312,7 +312,7 @@
                                 HorizontalAlignment="Center"
                                 Foreground="{StaticResource Brush.Accent}" />
                             <TextBlock
-                                Margin="0,12,0,0"
+                                Margin="0,8,0,0"
                                 HorizontalAlignment="Center"
                                 FontSize="16"
                                 FontWeight="SemiBold"
@@ -320,7 +320,7 @@
                                 Text="位置合わせ中…" />
                             <TextBlock
                                 x:Name="LoadingDetail"
-                                Margin="0,6,0,0"
+                                Margin="0,4,0,0"
                                 HorizontalAlignment="Center"
                                 Foreground="{StaticResource Brush.TextMuted}"
                                 FontSize="12"

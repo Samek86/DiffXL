@@ -129,6 +129,9 @@ namespace DiffXL.VIEW.Controls
         /// <summary>次の差分の種類フィルタ（本文は隠さない）。</summary>
         private StreamKindFilter _kindFilter = StreamKindFilter.All;
 
+        /// <summary>差分の向きフィルタ（変更/左側のみ/右側のみ。本文は隠さない）。</summary>
+        private DiffChangeFilter _changeFilter = DiffChangeFilter.All;
+
         /// <summary>実現範囲。</summary>
         private int _firstRealized = -1;
 
@@ -697,7 +700,24 @@ namespace DiffXL.VIEW.Controls
         /// </summary>
         public IList<int> GetDiffPairIndices(IEnumerable<DiffItem> items)
         {
-            return DiffPairNavigator.CollectDiffPairIndices(_pairs, items, _kindFilter);
+            return DiffPairNavigator.CollectDiffPairIndices(_pairs, items, _kindFilter, _changeFilter);
+        }
+
+        /// <summary>
+        /// 差分の向きフィルタ。差分一覧のフィルタと連動し、F8 の対象だけを絞る。
+        /// </summary>
+        public DiffChangeFilter ChangeFilter
+        {
+            get { return _changeFilter; }
+            set { _changeFilter = value; }
+        }
+
+        /// <summary>
+        /// 現在シートの差分項目（読み取り用）。
+        /// </summary>
+        public IList<DiffItem> SheetDiffs
+        {
+            get { return _sheetDiffs; }
         }
 
         /// <summary>
@@ -1224,8 +1244,8 @@ namespace DiffXL.VIEW.Controls
             return new Border
             {
                 Tag = index,
-                Height = Math.Max(8, h - 10),
-                Margin = new Thickness(0, 0, 0, 10),
+                Height = Math.Max(8, h - 8),
+                Margin = new Thickness(0, 0, 0, 8),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
@@ -1511,7 +1531,7 @@ namespace DiffXL.VIEW.Controls
         {
             TableBlock selfT = self != null ? self.Table : null;
             TableBlock partnerT = partner != null ? partner.Table : null;
-            string side = _isLeft ? "左" : "右";
+            string side = _isLeft ? "左側ファイル" : "右側ファイル";
             string id = selfT != null ? (selfT.Id ?? "?") : "—";
             string partnerId = partnerT != null ? (partnerT.Id ?? "?") : "—";
             string range = selfT != null
@@ -1523,7 +1543,6 @@ namespace DiffXL.VIEW.Controls
                     selfT.ColStart,
                     selfT.ColEnd)
                 : "（なし）";
-            string mark = op == AlignOp.Match ? "＝" : "±";
             var panel = new StackPanel();
             if (selfT != null)
             {
@@ -1534,8 +1553,7 @@ namespace DiffXL.VIEW.Controls
             {
                 Text = string.Format(
                     CultureInfo.InvariantCulture,
-                    "{0} テーブル [{1}] · {2}",
-                    mark,
+                    "テーブル [{0}] · {1}",
                     id,
                     range),
                 Foreground = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8)),
@@ -1553,7 +1571,7 @@ namespace DiffXL.VIEW.Controls
                     _isLeft ? partnerId : id),
                 Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)),
                 FontSize = 11,
-                Margin = new Thickness(0, 2, 0, 0)
+                Margin = new Thickness(0, 4, 0, 0)
             });
             return panel;
         }
@@ -1838,7 +1856,7 @@ namespace DiffXL.VIEW.Controls
 
             var panel = new StackPanel
             {
-                Margin = new Thickness(12),
+                Margin = new Thickness(8),
                 VerticalAlignment = VerticalAlignment.Center
             };
             panel.Children.Add(new TextBlock
@@ -1862,23 +1880,38 @@ namespace DiffXL.VIEW.Controls
 
         private UIElement CreateKindHeader(ContentStreamBlock block, AlignOp op)
         {
-            string mark = op == AlignOp.Match
-                ? "＝"
-                : (op == AlignOp.SkipLeft || op == AlignOp.SkipRight ? "±" : "·");
+            // ブロックごとの見出しは小さく。Skip のときだけ向きを明示する。
+            string prefix;
+            Brush fg;
+            if (op == AlignOp.SkipLeft)
+            {
+                prefix = "左側のみ · ";
+                fg = Frozen(0xFF, 0x25, 0x63, 0xEB);
+            }
+            else if (op == AlignOp.SkipRight)
+            {
+                prefix = "右側のみ · ";
+                fg = Frozen(0xFF, 0x05, 0x96, 0x69);
+            }
+            else
+            {
+                prefix = string.Empty;
+                fg = Frozen(0xFF, 0x6B, 0x72, 0x80);
+            }
+
             string text = string.Format(
                 CultureInfo.InvariantCulture,
-                "{0} {1} · 行{2} 列{3}",
-                mark,
+                "{0}{1} · 行{2}",
+                prefix,
                 KindLabel(block.Kind),
-                block.Row,
-                block.Column);
+                block.Row);
             return new TextBlock
             {
                 Text = text,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8)),
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, 6)
+                Foreground = fg,
+                FontSize = 10,
+                FontWeight = op == AlignOp.Match ? FontWeights.Normal : FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 4)
             };
         }
 
@@ -1905,15 +1938,16 @@ namespace DiffXL.VIEW.Controls
 
         private UIElement CreateLooseRowUi(ContentStreamBlock block)
         {
-            var panel = new StackPanel();
+            // 1 行のセルは縦積みせず横に並べる（WrapPanel）。番地は小さく、値は通常サイズ。
+            var row = new WrapPanel { Orientation = Orientation.Horizontal };
             if (block.Cells == null || block.Cells.Count == 0)
             {
-                panel.Children.Add(new TextBlock
+                row.Children.Add(new TextBlock
                 {
                     Text = "（空行）",
                     Foreground = Brushes.Gray
                 });
-                return panel;
+                return row;
             }
 
             foreach (CellContent cell in block.Cells)
@@ -1923,32 +1957,34 @@ namespace DiffXL.VIEW.Controls
                     continue;
                 }
 
-                string bg = string.IsNullOrEmpty(cell.BackgroundArgb) ? "" : " bg=" + cell.BackgroundArgb;
-                string line = string.Format(
-                    CultureInfo.InvariantCulture,
-                    "[{0}] {1}{2}",
-                    cell.Address ?? "?",
-                    cell.Text ?? string.Empty,
-                    bg);
                 bool isDiff = IsCellDiff(cell);
                 Brush onBrush = CreateCellChangeBrush();
                 Brush offBrush = Frozen(0xFF, 0xF3, 0xF4, 0xF6);
+                var text = new TextBlock
+                {
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = Frozen(0xFF, 0x11, 0x18, 0x27)
+                };
+                text.Inlines.Add(new System.Windows.Documents.Run(
+                    (cell.Address ?? "?") + " ")
+                {
+                    Foreground = Frozen(0xFF, 0x6B, 0x72, 0x80),
+                    FontSize = 10
+                });
+                text.Inlines.Add(new System.Windows.Documents.Run(cell.Text ?? string.Empty));
                 var cellBorder = new Border
                 {
-                    Margin = new Thickness(0, 0, 0, 3),
+                    Margin = new Thickness(0, 0, 4, 4),
                     Padding = new Thickness(8, 4, 8, 4),
                     Background = isDiff && _highlightVisible ? onBrush : offBrush,
                     BorderBrush = Frozen(0xFF, 0xE5, 0xE7, 0xEB),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(3),
-                    Child = new TextBlock
-                    {
-                        Text = line,
-                        Foreground = Frozen(0xFF, 0x11, 0x18, 0x27),
-                        FontFamily = new FontFamily("Consolas, Yu Gothic UI, sans-serif"),
-                        FontSize = 12,
-                        TextWrapping = TextWrapping.Wrap
-                    }
+                    CornerRadius = new CornerRadius(4),
+                    Child = text,
+                    ToolTip = string.IsNullOrEmpty(cell.BackgroundArgb)
+                        ? null
+                        : "背景色 " + cell.BackgroundArgb
                 };
                 if (isDiff)
                 {
@@ -1960,10 +1996,10 @@ namespace DiffXL.VIEW.Controls
                     });
                 }
 
-                panel.Children.Add(cellBorder);
+                row.Children.Add(cellBorder);
             }
 
-            return panel;
+            return row;
         }
 
         private UIElement CreateShapeUi(ContentStreamBlock block)
@@ -2263,6 +2299,19 @@ namespace DiffXL.VIEW.Controls
             IEnumerable<DiffItem> items,
             StreamKindFilter filter)
         {
+            return CollectDiffPairIndices(pairs, items, filter, DiffChangeFilter.All);
+        }
+
+        /// <summary>
+        /// コンテンツ種類フィルタと差分の向きフィルタを AND で適用する。
+        /// どちらもジャンプ対象だけを絞り、ストリームと高さマップは変えない。
+        /// </summary>
+        public static IList<int> CollectDiffPairIndices(
+            IList<ContentStreamPair> pairs,
+            IEnumerable<DiffItem> items,
+            StreamKindFilter filter,
+            DiffChangeFilter changeFilter)
+        {
             var set = new SortedSet<int>();
             if (pairs != null)
             {
@@ -2293,12 +2342,51 @@ namespace DiffXL.VIEW.Controls
                 }
             }
 
+            // 向きフィルタ用にペアごとの項目を引けるようにする
+            Dictionary<int, List<DiffItem>> itemsByPair = null;
+            if (changeFilter != DiffChangeFilter.All && items != null)
+            {
+                itemsByPair = new Dictionary<int, List<DiffItem>>();
+                foreach (DiffItem it in items)
+                {
+                    if (it == null || it.StreamPairIndex < 0)
+                    {
+                        continue;
+                    }
+
+                    List<DiffItem> bucket;
+                    if (!itemsByPair.TryGetValue(it.StreamPairIndex, out bucket))
+                    {
+                        bucket = new List<DiffItem>();
+                        itemsByPair[it.StreamPairIndex] = bucket;
+                    }
+
+                    bucket.Add(it);
+                }
+            }
+
             var list = new List<int>(set.Count);
             foreach (int i in set)
             {
                 if (!MatchesKindFilter(pairs, items, i, filter))
                 {
                     continue;
+                }
+
+                if (changeFilter != DiffChangeFilter.All)
+                {
+                    ContentStreamPair pair = pairs != null && i < pairs.Count ? pairs[i] : null;
+                    List<DiffItem> pairItems = null;
+                    if (itemsByPair != null)
+                    {
+                        itemsByPair.TryGetValue(i, out pairItems);
+                    }
+
+                    DiffChangeKind kind = DiffChangeClassifier.ClassifyPair(pair, pairItems);
+                    if (!DiffChangeClassifier.Matches(changeFilter, kind))
+                    {
+                        continue;
+                    }
                 }
 
                 list.Add(i);

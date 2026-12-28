@@ -16,7 +16,7 @@
 
         <Border
             Grid.Row="0"
-            Padding="8,6"
+            Padding="8,4"
             Background="#FFFFFFFF"
             BorderBrush="#FFE5E7EB"
             BorderThickness="0,0,0,1">
@@ -36,7 +36,7 @@
             <ToggleButton
                 x:Name="ChipAll"
                 Style="{StaticResource ToolBarToggleButtonStyle}"
-                Padding="8,2"
+                Padding="8,4"
                 MinHeight="22"
                 FontSize="11"
                 Margin="0,0,4,0"
@@ -47,7 +47,7 @@
             <ToggleButton
                 x:Name="ChipTable"
                 Style="{StaticResource ToolBarToggleButtonStyle}"
-                Padding="8,2"
+                Padding="8,4"
                 MinHeight="22"
                 FontSize="11"
                 Margin="0,0,4,0"
@@ -57,7 +57,7 @@
             <ToggleButton
                 x:Name="ChipImage"
                 Style="{StaticResource ToolBarToggleButtonStyle}"
-                Padding="8,2"
+                Padding="8,4"
                 MinHeight="22"
                 FontSize="11"
                 Margin="0,0,4,0"
@@ -67,7 +67,7 @@
             <ToggleButton
                 x:Name="ChipCell"
                 Style="{StaticResource ToolBarToggleButtonStyle}"
-                Padding="8,2"
+                Padding="8,4"
                 MinHeight="22"
                 FontSize="11"
                 Click="KindFilterChip_Click"

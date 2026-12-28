@@ -55,7 +55,7 @@
                             VerticalAlignment="Center"
                             Foreground="{StaticResource Brush.TextMuted}" />
                         <TextBlock
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             VerticalAlignment="Center"
                             Foreground="{StaticResource Brush.TextMuted}"
                             Text="シート" />
@@ -64,7 +64,7 @@
                             Style="{StaticResource ToolBarComboBoxStyle}"
                             Width="200"
                             MinWidth="160"
-                            Margin="0,0,10,0"
+                            Margin="0,0,8,0"
                             VerticalAlignment="Center"
                             ToolTip="既知のシート対応をまとめて切り替えます（MiniMap も現在シートのみ再構築）"
                             SelectionChanged="PairSheetCombo_SelectionChanged" />
@@ -72,47 +72,47 @@
                             x:Name="BtnCompareCurrentPair"
                             Style="{StaticResource ToolBarButtonStyle}"
                             MinWidth="128"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             Click="BtnCompareCurrentPair_Click"
                             ToolTip="左右ペインで選んだシートを手動ペアとして再比較します（異名・片側可）">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="GitMerge" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="GitMerge" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="この組み合わせで比較" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnRecompare" Style="{StaticResource ToolBarButtonStyle}" MinWidth="72" Margin="0,0,6,0" Click="BtnRecompare_Click">
+                        <Button x:Name="BtnRecompare" Style="{StaticResource ToolBarButtonStyle}" MinWidth="72" Margin="0,0,4,0" Click="BtnRecompare_Click">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="ArrowsClockwise" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="ArrowsClockwise" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="再比較" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnSheetMap" Style="{StaticResource ToolBarButtonStyle}" MinWidth="88" Margin="0,0,6,0" Click="BtnSheetMap_Click">
+                        <Button x:Name="BtnSheetMap" Style="{StaticResource ToolBarButtonStyle}" MinWidth="88" Margin="0,0,4,0" Click="BtnSheetMap_Click">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="Link" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="Link" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="シート対応" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnReplaceLeft" Style="{StaticResource ToolBarButtonStyle}" MinWidth="80" Margin="0,0,6,0" Click="BtnReplaceLeft_Click">
+                        <Button x:Name="BtnReplaceLeft" Style="{StaticResource ToolBarButtonStyle}" MinWidth="80" Margin="0,0,4,0" Click="BtnReplaceLeft_Click">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="ArrowFatLeft" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock Text="左差し替え" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="ArrowFatLeft" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                <TextBlock Text="左を開く" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button x:Name="BtnReplaceRight" Style="{StaticResource ToolBarButtonStyle}" MinWidth="80" Margin="0,0,6,0" Click="BtnReplaceRight_Click">
+                        <Button x:Name="BtnReplaceRight" Style="{StaticResource ToolBarButtonStyle}" MinWidth="80" Margin="0,0,4,0" Click="BtnReplaceRight_Click">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="ArrowFatRight" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                <TextBlock Text="右差し替え" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="ArrowFatRight" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                <TextBlock Text="右を開く" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button
                             x:Name="BtnPrevDiff"
                             Style="{StaticResource ToolBarButtonStyle}"
                             MinWidth="80"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             Click="BtnPrevDiff_Click"
                             ToolTip="前の差分 (Shift+F8)">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="CaretUp" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="CaretUp" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="前の差分" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -120,11 +120,11 @@
                             x:Name="BtnNextDiff"
                             Style="{StaticResource ToolBarButtonStyle}"
                             MinWidth="80"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             Click="BtnNextDiff_Click"
                             ToolTip="次の差分 (F8)">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="CaretDown" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="CaretDown" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="次の差分" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
@@ -132,7 +132,7 @@
                             x:Name="BtnHighlightToggle"
                             Style="{StaticResource ToolBarToggleButtonStyle}"
                             MinWidth="100"
-                            Margin="0,0,6,0"
+                            Margin="0,0,4,0"
                             ToolTip="差分オーバーレイ表示／非表示 (Ctrl+H)"
                             IsChecked="True"
                             Checked="BtnHighlightToggle_CheckedChanged"
@@ -143,7 +143,7 @@
                                     Kind="HighlighterCircle"
                                     Width="14"
                                     Height="14"
-                                    Margin="0,0,6,0"
+                                    Margin="0,0,4,0"
                                     VerticalAlignment="Center"
                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" />
                                 <TextBlock
@@ -152,22 +152,36 @@
                                     Text="差分強調 ON" />
                             </StackPanel>
                         </ToggleButton>
-                        <Button x:Name="BtnSettings" Style="{StaticResource ToolBarButtonStyle}" MinWidth="64" Margin="0,0,6,0" Click="BtnSettings_Click">
+                        <ToggleButton
+                            x:Name="BtnDiffListToggle"
+                            Style="{StaticResource ToolBarToggleButtonStyle}"
+                            MinWidth="88"
+                            Margin="0,0,4,0"
+                            ToolTip="差分一覧の表示／非表示 (Ctrl+L)"
+                            IsChecked="True"
+                            Checked="BtnDiffListToggle_CheckedChanged"
+                            Unchecked="BtnDiffListToggle_CheckedChanged">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="GearSix" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="ListBullets" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
+                                <TextBlock Text="差分一覧" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Button x:Name="BtnSettings" Style="{StaticResource ToolBarButtonStyle}" MinWidth="64" Margin="0,0,4,0" Click="BtnSettings_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <iconPacks:PackIconPhosphorIcons Kind="GearSix" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="設定" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                         <Button x:Name="BtnBackToStart" Style="{StaticResource ToolBarButtonStyle}" MinWidth="100" Click="BtnBackToStart_Click">
                             <StackPanel Orientation="Horizontal">
-                                <iconPacks:PackIconPhosphorIcons Kind="House" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <iconPacks:PackIconPhosphorIcons Kind="House" Width="14" Height="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                                 <TextBlock Text="最初から" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
                     <TextBlock
                         x:Name="StatusText"
-                        Margin="12,0"
+                        Margin="8,0"
                         VerticalAlignment="Center"
                         Foreground="{StaticResource Brush.TextMuted}"
                         Text=""
@@ -175,17 +189,42 @@
                 </DockPanel>
             </Border>
 
+            <Border
+                x:Name="SearchBar"
+                DockPanel.Dock="Top"
+                Padding="8,4"
+                Background="{StaticResource Brush.BgMuted}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,0,0,1"
+                Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="シート内検索" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource Brush.TextMuted}" />
+                    <TextBox
+                        x:Name="SearchBox"
+                        Width="280"
+                        Height="28"
+                        VerticalContentAlignment="Center"
+                        Padding="8,0"
+                        KeyDown="SearchBox_KeyDown"
+                        TextChanged="SearchBox_TextChanged" />
+                    <Button x:Name="BtnSearchPrev" Style="{StaticResource ToolBarButtonStyle}" Content="前へ" Margin="4,0,0,0" Click="BtnSearchPrev_Click" />
+                    <Button x:Name="BtnSearchNext" Style="{StaticResource ToolBarButtonStyle}" Content="次へ" Margin="4,0,0,0" Click="BtnSearchNext_Click" />
+                    <TextBlock x:Name="SearchCountText" Text="" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{StaticResource Brush.TextMuted}" />
+                    <Button x:Name="BtnSearchClose" Style="{StaticResource ToolBarButtonStyle}" Content="閉じる" Margin="8,0,0,0" Click="BtnSearchClose_Click" />
+                </StackPanel>
+            </Border>
+
             <StatusBar DockPanel.Dock="Bottom" Background="#F9FAFB">
                 <StatusBarItem>
                     <StackPanel Orientation="Horizontal">
-                        <iconPacks:PackIconPhosphorIcons Kind="Info" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#6B7280" />
+                        <iconPacks:PackIconPhosphorIcons Kind="Info" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="#6B7280" />
                         <TextBlock x:Name="FooterText" Text="準備完了" VerticalAlignment="Center" />
                     </StackPanel>
                 </StatusBarItem>
                 <Separator />
                 <StatusBarItem>
                     <StackPanel Orientation="Horizontal">
-                        <iconPacks:PackIconPhosphorIcons Kind="GitDiff" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#6B7280" />
+                        <iconPacks:PackIconPhosphorIcons Kind="GitDiff" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="#6B7280" />
                         <TextBlock x:Name="StatusDiffText" Text="差分 —" VerticalAlignment="Center" />
                     </StackPanel>
                 </StatusBarItem>
@@ -195,41 +234,13 @@
                         x:Name="SyncStatusPanel"
                         Orientation="Horizontal"
                         ToolTip="同期状態">
-                        <iconPacks:PackIconPhosphorIcons Kind="ArrowsDownUp" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="#6B7280" />
+                        <iconPacks:PackIconPhosphorIcons Kind="ArrowsDownUp" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center" Foreground="#6B7280" />
                         <TextBlock x:Name="SyncStatusText" Text="同期 —" VerticalAlignment="Center" />
                     </StackPanel>
                 </StatusBarItem>
             </StatusBar>
 
-            <!-- 再同期ジャンプ通知（ギャップ→Equal・|Δ|≥3）。1800ms 表示 -->
-            <Border
-                x:Name="SyncToast"
-                DockPanel.Dock="Bottom"
-                Margin="16,0,16,8"
-                Padding="14,8"
-                HorizontalAlignment="Center"
-                Background="#EE1D4ED8"
-                CornerRadius="8"
-                Visibility="Collapsed"
-                IsHitTestVisible="False">
-                <StackPanel Orientation="Horizontal">
-                    <iconPacks:PackIconPhosphorIcons
-                        Kind="ArrowsClockwise"
-                        Width="14"
-                        Height="14"
-                        Margin="0,0,8,0"
-                        VerticalAlignment="Center"
-                        Foreground="White" />
-                    <TextBlock
-                        x:Name="SyncToastText"
-                        VerticalAlignment="Center"
-                        Foreground="White"
-                        FontSize="12"
-                        Text="" />
-                </StackPanel>
-            </Border>
-
-            <Grid Margin="4" MinHeight="200">
+            <Grid x:Name="BodyGrid" Margin="4" MinHeight="200">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="180" />
                     <ColumnDefinition Width="4" />
@@ -238,17 +249,34 @@
                     <ColumnDefinition Width="80" MinWidth="72" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" MinHeight="160" />
+                    <RowDefinition x:Name="DiffListSplitterRow" Height="4" />
+                    <RowDefinition x:Name="DiffListRow" Height="200" MinHeight="80" />
                 </Grid.RowDefinitions>
 
-                <controls:WorkbookPane x:Name="LeftPane" Grid.Column="0" PaneTitle="左" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                <controls:WorkbookPane x:Name="LeftPane" Grid.Column="0" PaneTitle="左側ファイル" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                 <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#D1D5DB" ResizeBehavior="PreviousAndNext" />
-                <controls:WorkbookPane x:Name="RightPane" Grid.Column="2" PaneTitle="右" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                <controls:WorkbookPane x:Name="RightPane" Grid.Column="2" PaneTitle="右側ファイル" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                 <GridSplitter Grid.Column="3" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="#D1D5DB" ResizeBehavior="PreviousAndNext" />
                 <controls:MiniMapControl
                     x:Name="MiniMap"
                     Grid.Column="4"
                     Panel.ZIndex="10"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch" />
+                <GridSplitter
+                    x:Name="DiffListSplitter"
+                    Grid.Row="1"
+                    Grid.ColumnSpan="5"
+                    Height="4"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    Background="#D1D5DB"
+                    ResizeBehavior="PreviousAndNext" />
+                <controls:DiffListPanel
+                    x:Name="DiffList"
+                    Grid.Row="2"
+                    Grid.ColumnSpan="5"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch" />
             </Grid>
@@ -268,7 +296,7 @@
                     Width="36"
                     Height="36"
                     HorizontalAlignment="Center"
-                    Margin="0,0,0,12"
+                    Margin="0,0,0,8"
                     Foreground="White" />
                 <TextBlock
                     FontSize="18"
@@ -276,6 +304,14 @@
                     Foreground="White"
                     HorizontalAlignment="Center"
                     Text="比較中..." />
+                <Button
+                    x:Name="BtnCancelCompare"
+                    Style="{StaticResource ToolBarButtonStyle}"
+                    Margin="0,16,0,0"
+                    Padding="16,4"
+                    HorizontalAlignment="Center"
+                    Content="比較を中断 (Esc)"
+                    Click="BtnCancelCompare_Click" />
                 <TextBlock
                     x:Name="LoadingDetail"
                     Margin="0,8,0,0"

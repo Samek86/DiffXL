@@ -424,4 +424,163 @@ namespace DiffXL.LOGIC.Diff
         /// </summary>
         public List<string> RightOnlySheets { get; set; } = new List<string>();
     }
+
+    /// <summary>
+    /// 差分の向き（変更 / 左側のみ / 右側のみ）。一覧・フィルタ・集計で共通に使う。
+    /// </summary>
+    public enum DiffChangeKind
+    {
+        /// <summary>両側にあって内容が違う。</summary>
+        Changed,
+
+        /// <summary>左側ファイルにのみある。</summary>
+        LeftOnly,
+
+        /// <summary>右側ファイルにのみある。</summary>
+        RightOnly
+    }
+
+    /// <summary>
+    /// 差分種類フィルタ（すべて / 変更 / 左側のみ / 右側のみ）。
+    /// </summary>
+    public enum DiffChangeFilter
+    {
+        /// <summary>すべて。</summary>
+        All = 0,
+
+        /// <summary>変更のみ。</summary>
+        Changed = 1,
+
+        /// <summary>左側のみ。</summary>
+        LeftOnly = 2,
+
+        /// <summary>右側のみ。</summary>
+        RightOnly = 3
+    }
+
+    /// <summary>
+    /// DiffItem / ストリームペアを差分の向きへ分類する共通ヘルパー。
+    /// 正本は StreamPairIndex で、ここでは分類だけを行う（再アラインしない）。
+    /// </summary>
+    public static class DiffChangeClassifier
+    {
+        /// <summary>
+        /// 1 件の DiffItem の向き。片側のみ系 Kind はその向き、それ以外は変更。
+        /// テキスト差分は Summary の片側表記でも判定する（DiffResultLinker と同じ基準）。
+        /// </summary>
+        public static DiffChangeKind ClassifyItem(DiffItem item)
+        {
+            if (item == null)
+            {
+                return DiffChangeKind.Changed;
+            }
+
+            switch (item.Kind)
+            {
+                case DiffKind.ImageOnlyLeft:
+                case DiffKind.ShapeOnlyLeft:
+                case DiffKind.TableRowDelete:
+                    return DiffChangeKind.LeftOnly;
+                case DiffKind.ImageOnlyRight:
+                case DiffKind.ShapeOnlyRight:
+                case DiffKind.TableRowInsert:
+                    return DiffChangeKind.RightOnly;
+            }
+
+            // テキスト差分は番地の有無で判定（DiffResultLinker.IsLeftOnlyText と同じ基準）
+            if (item.Kind == DiffKind.Text
+                && !string.IsNullOrEmpty(item.AddressLeft)
+                && string.IsNullOrEmpty(item.AddressRight))
+            {
+                return DiffChangeKind.LeftOnly;
+            }
+
+            if (item.Kind == DiffKind.Text
+                && !string.IsNullOrEmpty(item.AddressRight)
+                && string.IsNullOrEmpty(item.AddressLeft))
+            {
+                return DiffChangeKind.RightOnly;
+            }
+
+            return DiffChangeKind.Changed;
+        }
+
+        /// <summary>
+        /// ストリームペアの向き。SkipLeft は左側のみ、SkipRight は右側のみ。
+        /// Match ペアは、そのペアに属する DiffItem の向きで決める
+        /// （変更が 1 件でもあれば変更、片側のみだけならその向き、無ければ変更扱い）。
+        /// </summary>
+        public static DiffChangeKind ClassifyPair(
+            ContentStreamPair pair,
+            IEnumerable<DiffItem> pairItems)
+        {
+            if (pair != null && pair.Op == AlignOp.SkipLeft)
+            {
+                return DiffChangeKind.LeftOnly;
+            }
+
+            if (pair != null && pair.Op == AlignOp.SkipRight)
+            {
+                return DiffChangeKind.RightOnly;
+            }
+
+            bool hasLeft = false;
+            bool hasRight = false;
+            if (pairItems != null)
+            {
+                foreach (DiffItem item in pairItems)
+                {
+                    if (item == null || item.Kind == DiffKind.Structure)
+                    {
+                        continue;
+                    }
+
+                    DiffChangeKind kind = ClassifyItem(item);
+                    if (kind == DiffChangeKind.Changed)
+                    {
+                        return DiffChangeKind.Changed;
+                    }
+
+                    if (kind == DiffChangeKind.LeftOnly)
+                    {
+                        hasLeft = true;
+                    }
+                    else
+                    {
+                        hasRight = true;
+                    }
+                }
+            }
+
+            if (hasLeft && !hasRight)
+            {
+                return DiffChangeKind.LeftOnly;
+            }
+
+            if (hasRight && !hasLeft)
+            {
+                return DiffChangeKind.RightOnly;
+            }
+
+            return DiffChangeKind.Changed;
+        }
+
+        /// <summary>
+        /// フィルタに一致するか。
+        /// </summary>
+        public static bool Matches(DiffChangeFilter filter, DiffChangeKind kind)
+        {
+            switch (filter)
+            {
+                case DiffChangeFilter.Changed:
+                    return kind == DiffChangeKind.Changed;
+                case DiffChangeFilter.LeftOnly:
+                    return kind == DiffChangeKind.LeftOnly;
+                case DiffChangeFilter.RightOnly:
+                    return kind == DiffChangeKind.RightOnly;
+                default:
+                    return true;
+            }
+        }
+    }
 }

@@ -8,7 +8,7 @@
     d:DesignHeight="220"
     d:DesignWidth="360">
     <Border
-        Margin="0,0,0,12"
+        Margin="0,0,0,8"
         Padding="8"
         Background="#FFFFFFFF"
         BorderBrush="#FFD1D5DB"
@@ -34,7 +34,7 @@
             <Border
                 x:Name="GapBox"
                 MinHeight="72"
-                Padding="12"
+                Padding="8"
                 Background="#FFF3F4F6"
                 BorderBrush="#FFD1D5DB"
                 BorderThickness="1"

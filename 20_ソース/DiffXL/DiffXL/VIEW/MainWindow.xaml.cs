@@ -43,9 +43,29 @@ namespace DiffXL
         private ScrollSyncService _scrollSync;
 
         /// <summary>
-        /// 再同期トースト非表示用タイマー（1800ms）。
+        /// 差分一覧パネル表示中か。
         /// </summary>
-        private DispatcherTimer _syncToastHideTimer;
+        private bool _diffListVisible = true;
+
+        /// <summary>
+        /// 折りたたみ前の差分一覧行の高さ。
+        /// </summary>
+        private double _diffListHeight = 200;
+
+        /// <summary>
+        /// シート内検索のヒットペア index 列。
+        /// </summary>
+        private readonly List<int> _searchHits = new List<int>();
+
+        /// <summary>
+        /// シート内検索の現在位置（_searchHits 内 index、-1 は未移動）。
+        /// </summary>
+        private int _searchPos = -1;
+
+        /// <summary>
+        /// 比較中断用トークンソース（比較中のみ非 null）。
+        /// </summary>
+        private System.Threading.CancellationTokenSource _compareCts;
 
         /// <summary>
         /// シート左右同期の再入防止。
@@ -61,6 +81,49 @@ namespace DiffXL
         /// ツールバーのシート対応コンボ更新中。
         /// </summary>
         private bool _suppressPairComboEvent;
+
+        /// <summary>
+        /// ペインへのドロップでその側のファイルだけ差し替えて再比較する。
+        /// </summary>
+        private async void OnPaneFileDropped(bool isLeft, string path)
+        {
+            if (string.IsNullOrEmpty(path) || _session.IsBusy)
+            {
+                return;
+            }
+
+            if (isLeft)
+            {
+                _session.LeftPath = path;
+                LeftPane.OpenFile(path);
+                if (LeftPane.IsOpen)
+                {
+                    await RunCompareOnlyAsync();
+                }
+            }
+            else
+            {
+                _session.RightPath = path;
+                RightPane.OpenFile(path);
+                if (RightPane.IsOpen)
+                {
+                    await RunCompareOnlyAsync();
+                }
+            }
+        }
+
+        private void OnDropRejected(string message)
+        {
+            if (StatusText != null)
+            {
+                StatusText.Text = message;
+            }
+
+            if (FooterText != null)
+            {
+                FooterText.Text = message;
+            }
+        }
 
         /// <summary>
         /// 差分強調トグルの再入防止。
@@ -146,6 +209,24 @@ namespace DiffXL
             }
 
             Startup.StartCompareRequested += OnStartCompareRequested;
+            if (DiffList != null)
+            {
+                DiffList.RowActivated += OnDiffListRowActivated;
+                DiffList.FilterChanged += OnDiffChangeFilterChanged;
+                DiffList.CollapseRequested += () => SetDiffListVisible(false);
+            }
+
+            if (LeftPane != null)
+            {
+                LeftPane.FileDropped += path => OnPaneFileDropped(isLeft: true, path: path);
+                LeftPane.DropRejected += OnDropRejected;
+            }
+
+            if (RightPane != null)
+            {
+                RightPane.FileDropped += path => OnPaneFileDropped(isLeft: false, path: path);
+                RightPane.DropRejected += OnDropRejected;
+            }
             Loaded += MainWindow_Loaded;
             Closed += MainWindow_Closed;
         }
@@ -2744,6 +2825,25 @@ namespace DiffXL
             }
 
             string line = string.IsNullOrEmpty(state.StatusLine) ? "同期 —" : state.StatusLine;
+            // 再同期ジャンプの通知は浮動トーストではなく下部ステータスバーに出す
+            bool showHint = true;
+            try
+            {
+                if (AppSettings.Current != null && AppSettings.Current.Ui != null)
+                {
+                    showHint = AppSettings.Current.Ui.ShowSyncToastOnJump;
+                }
+            }
+            catch
+            {
+                showHint = true;
+            }
+
+            if (showHint && !string.IsNullOrEmpty(state.JumpHint))
+            {
+                line = line + "（" + state.JumpHint + "）";
+            }
+
             if (SyncStatusText != null)
             {
                 SyncStatusText.Text = line;
@@ -2762,52 +2862,11 @@ namespace DiffXL
         }
 
         /// <summary>
-        /// JumpHint 非空かつ ShowSyncToastOnJump のとき下部トーストを 1800ms 表示する。
+        /// 旧・浮動トースト通知。現在は ApplySyncStatusUi が下部ステータスバーに表示する。
         /// </summary>
         private void ShowSyncToastIfNeeded(SyncSessionState state)
         {
-            if (state == null || string.IsNullOrEmpty(state.JumpHint))
-            {
-                return;
-            }
-
-            bool show = true;
-            try
-            {
-                if (AppSettings.Current != null && AppSettings.Current.Ui != null)
-                {
-                    show = AppSettings.Current.Ui.ShowSyncToastOnJump;
-                }
-            }
-            catch
-            {
-                show = true;
-            }
-
-            if (!show || SyncToast == null || SyncToastText == null)
-            {
-                return;
-            }
-
-            SyncToastText.Text = state.JumpHint;
-            SyncToast.Visibility = Visibility.Visible;
-
-            if (_syncToastHideTimer == null)
-            {
-                _syncToastHideTimer = new DispatcherTimer();
-                _syncToastHideTimer.Tick += (s, e) =>
-                {
-                    _syncToastHideTimer.Stop();
-                    if (SyncToast != null)
-                    {
-                        SyncToast.Visibility = Visibility.Collapsed;
-                    }
-                };
-            }
-
-            _syncToastHideTimer.Stop();
-            _syncToastHideTimer.Interval = TimeSpan.FromMilliseconds(1800);
-            _syncToastHideTimer.Start();
+            // 意図的に何もしない（警告・通知は下部ステータスバーに集約）
         }
 
         /// <summary>
@@ -2850,6 +2909,37 @@ namespace DiffXL
                 BtnHighlightToggle.IsChecked = BtnHighlightToggle.IsChecked != true;
                 e.Handled = true;
                 return;
+            }
+
+            if (e.Key == Key.L && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                SetDiffListVisible(!_diffListVisible);
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                ShowSearchBar();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.Escape)
+            {
+                if (LoadingMask != null && LoadingMask.Visibility == Visibility.Visible)
+                {
+                    CancelCompare();
+                    e.Handled = true;
+                    return;
+                }
+
+                if (SearchBar != null && SearchBar.Visibility == Visibility.Visible)
+                {
+                    HideSearchBar();
+                    e.Handled = true;
+                    return;
+                }
             }
 
             // PageUp/PageDown / Ctrl+矢印 → スクロール + ScrollInteracted → ApplyDriven
@@ -2946,27 +3036,7 @@ namespace DiffXL
                 return;
             }
 
-            _syncingContentScroll = true;
-            try
-            {
-                if (left != null)
-                {
-                    left.ScrollToPairIndex(next);
-                    left.HighlightPairIndex(next);
-                }
-
-                if (right != null)
-                {
-                    right.ScrollToPairIndex(next);
-                    right.HighlightPairIndex(next);
-                }
-
-                PushMiniMapViewport();
-            }
-            finally
-            {
-                _syncingContentScroll = false;
-            }
+            JumpToPairIndex(next);
 
             if (StatusText != null)
             {
@@ -2985,6 +3055,390 @@ namespace DiffXL
                     "差分 {0}/{1}",
                     pos,
                     indices.Count);
+            }
+        }
+
+        /// <summary>
+        /// 左右本文と MiniMap を同じペアへ移動し、差分一覧の選択も合わせる。
+        /// F8・差分一覧クリック・検索ジャンプの共通経路。
+        /// </summary>
+        private void JumpToPairIndex(int pairIndex)
+        {
+            ContentPane left = LeftPane != null ? LeftPane.ContentHostControl : null;
+            ContentPane right = RightPane != null ? RightPane.ContentHostControl : null;
+            _syncingContentScroll = true;
+            try
+            {
+                if (left != null)
+                {
+                    left.ScrollToPairIndex(pairIndex);
+                    left.HighlightPairIndex(pairIndex);
+                }
+
+                if (right != null)
+                {
+                    right.ScrollToPairIndex(pairIndex);
+                    right.HighlightPairIndex(pairIndex);
+                }
+
+                PushMiniMapViewport();
+            }
+            finally
+            {
+                _syncingContentScroll = false;
+            }
+
+            if (DiffList != null)
+            {
+                DiffList.SelectByPairIndex(pairIndex);
+            }
+        }
+
+        private void OnDiffListRowActivated(int pairIndex)
+        {
+            JumpToPairIndex(pairIndex);
+            if (StatusText != null)
+            {
+                StatusText.Text = string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// 差分一覧の向きフィルタを F8（左右 ContentPane）と MiniMap にも適用する。
+        /// </summary>
+        private void OnDiffChangeFilterChanged(DiffChangeFilter filter)
+        {
+            ContentPane left = LeftPane != null ? LeftPane.ContentHostControl : null;
+            ContentPane right = RightPane != null ? RightPane.ContentHostControl : null;
+            if (left != null)
+            {
+                left.ChangeFilter = filter;
+            }
+
+            if (right != null)
+            {
+                right.ChangeFilter = filter;
+            }
+
+            if (MiniMap != null)
+            {
+                MiniMap.ChangeFilter = filter;
+            }
+        }
+
+        private void BtnDiffListToggle_CheckedChanged(object sender, RoutedEventArgs e)
+        {
+            SetDiffListVisible(BtnDiffListToggle.IsChecked == true);
+        }
+
+        /// <summary>
+        /// 差分一覧パネルの表示／折りたたみ。折りたたみ時は行高を覚えて 0 にする。
+        /// </summary>
+        private void SetDiffListVisible(bool visible)
+        {
+            _diffListVisible = visible;
+            if (BtnDiffListToggle != null && BtnDiffListToggle.IsChecked != visible)
+            {
+                BtnDiffListToggle.IsChecked = visible;
+            }
+
+            if (DiffListRow == null || DiffListSplitterRow == null)
+            {
+                return;
+            }
+
+            if (visible)
+            {
+                DiffListRow.MinHeight = 80;
+                DiffListRow.Height = new GridLength(Math.Max(80, _diffListHeight));
+                DiffListSplitterRow.Height = new GridLength(4);
+                if (DiffList != null)
+                {
+                    DiffList.Visibility = Visibility.Visible;
+                }
+
+                if (DiffListSplitter != null)
+                {
+                    DiffListSplitter.Visibility = Visibility.Visible;
+                }
+            }
+            else
+            {
+                if (DiffListRow.Height.IsAbsolute && DiffListRow.Height.Value > 0)
+                {
+                    _diffListHeight = DiffListRow.Height.Value;
+                }
+
+                DiffListRow.MinHeight = 0;
+                DiffListRow.Height = new GridLength(0);
+                DiffListSplitterRow.Height = new GridLength(0);
+                if (DiffList != null)
+                {
+                    DiffList.Visibility = Visibility.Collapsed;
+                }
+
+                if (DiffListSplitter != null)
+                {
+                    DiffListSplitter.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 現在シートの差分一覧を再構築する。正本は本文と同じストリームペア列。
+        /// </summary>
+        private void RefreshDiffList()
+        {
+            if (DiffList == null)
+            {
+                return;
+            }
+
+            ContentPane host = LeftPane != null && LeftPane.ContentHostControl != null
+                ? LeftPane.ContentHostControl
+                : (RightPane != null ? RightPane.ContentHostControl : null);
+            if (host == null || host.Pairs == null || host.Pairs.Count == 0)
+            {
+                DiffList.SetRows(new List<DiffListRow>());
+                return;
+            }
+
+            string leftSheet = LeftPane != null ? LeftPane.SelectedSheetName : null;
+            string rightSheet = RightPane != null ? RightPane.SelectedSheetName : null;
+            string sheetLabel;
+            if (!string.IsNullOrEmpty(leftSheet) && !string.IsNullOrEmpty(rightSheet)
+                && !string.Equals(leftSheet, rightSheet, StringComparison.Ordinal))
+            {
+                sheetLabel = leftSheet + " ↔ " + rightSheet;
+            }
+            else
+            {
+                sheetLabel = leftSheet ?? rightSheet ?? string.Empty;
+            }
+
+            DiffList.SetRows(DiffListPanel.BuildRows(host.Pairs, host.SheetDiffs, sheetLabel));
+        }
+
+        // ---- シート内検索 (Ctrl+F) ----
+
+        private void ShowSearchBar()
+        {
+            if (SearchBar == null || MainCompareRoot == null
+                || MainCompareRoot.Visibility != Visibility.Visible)
+            {
+                return;
+            }
+
+            SearchBar.Visibility = Visibility.Visible;
+            if (SearchBox != null)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+            }
+
+            UpdateSearchHits();
+        }
+
+        private void HideSearchBar()
+        {
+            if (SearchBar != null)
+            {
+                SearchBar.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void BtnSearchClose_Click(object sender, RoutedEventArgs e)
+        {
+            HideSearchBar();
+        }
+
+        private void SearchBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+        {
+            _searchPos = -1;
+            UpdateSearchHits();
+        }
+
+        private void SearchBox_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                bool prev = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+                MoveSearch(prev ? -1 : 1);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                HideSearchBar();
+                e.Handled = true;
+            }
+        }
+
+        private void BtnSearchNext_Click(object sender, RoutedEventArgs e)
+        {
+            MoveSearch(1);
+        }
+
+        private void BtnSearchPrev_Click(object sender, RoutedEventArgs e)
+        {
+            MoveSearch(-1);
+        }
+
+        /// <summary>
+        /// 現在シートのストリーム全体（左右ブロックのセル・図形テキスト）を部分一致検索する。
+        /// 表示中ペアだけでなく全ペアが対象。
+        /// </summary>
+        private void UpdateSearchHits()
+        {
+            _searchHits.Clear();
+            string query = SearchBox != null ? (SearchBox.Text ?? string.Empty).Trim() : string.Empty;
+            ContentPane host = LeftPane != null && LeftPane.ContentHostControl != null
+                ? LeftPane.ContentHostControl
+                : (RightPane != null ? RightPane.ContentHostControl : null);
+            if (query.Length > 0 && host != null && host.Pairs != null)
+            {
+                for (int i = 0; i < host.Pairs.Count; i++)
+                {
+                    ContentStreamPair pair = host.Pairs[i];
+                    if (pair == null)
+                    {
+                        continue;
+                    }
+
+                    if (BlockContains(pair.Left, query) || BlockContains(pair.Right, query))
+                    {
+                        _searchHits.Add(i);
+                    }
+                }
+            }
+
+            UpdateSearchCountText();
+        }
+
+        private static bool BlockContains(ContentStreamBlock block, string query)
+        {
+            if (block == null)
+            {
+                return false;
+            }
+
+            if (block.Cells != null)
+            {
+                foreach (CellContent cell in block.Cells)
+                {
+                    if (cell != null && cell.Text != null
+                        && cell.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            if (block.Shape != null && block.Shape.Text != null
+                && block.Shape.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            if (block.Table != null && block.Table.Rows != null)
+            {
+                foreach (IList<CellContent> row in block.Table.Rows)
+                {
+                    if (row == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (CellContent cell in row)
+                    {
+                        if (cell != null && cell.Text != null
+                            && cell.Text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private void MoveSearch(int delta)
+        {
+            if (_searchHits.Count == 0)
+            {
+                UpdateSearchHits();
+                if (_searchHits.Count == 0)
+                {
+                    UpdateSearchCountText();
+                    return;
+                }
+            }
+
+            if (_searchPos < 0)
+            {
+                _searchPos = delta >= 0 ? 0 : _searchHits.Count - 1;
+            }
+            else
+            {
+                _searchPos = (_searchPos + delta + _searchHits.Count) % _searchHits.Count;
+            }
+
+            JumpToPairIndex(_searchHits[_searchPos]);
+            UpdateSearchCountText();
+        }
+
+        private void UpdateSearchCountText()
+        {
+            if (SearchCountText == null)
+            {
+                return;
+            }
+
+            string query = SearchBox != null ? (SearchBox.Text ?? string.Empty).Trim() : string.Empty;
+            if (query.Length == 0)
+            {
+                SearchCountText.Text = string.Empty;
+            }
+            else if (_searchHits.Count == 0)
+            {
+                SearchCountText.Text = "見つかりません";
+            }
+            else if (_searchPos >= 0)
+            {
+                SearchCountText.Text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0}/{1} 件",
+                    _searchPos + 1,
+                    _searchHits.Count);
+            }
+            else
+            {
+                SearchCountText.Text = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} 件",
+                    _searchHits.Count);
+            }
+        }
+
+        // ---- 比較中断 ----
+
+        private void BtnCancelCompare_Click(object sender, RoutedEventArgs e)
+        {
+            CancelCompare();
+        }
+
+        private void CancelCompare()
+        {
+            System.Threading.CancellationTokenSource cts = _compareCts;
+            if (cts != null)
+            {
+                try
+                {
+                    cts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
             }
         }
 
@@ -4146,6 +4600,7 @@ namespace DiffXL
         /// </summary>
         private void RefreshMiniMapForCurrentSheet()
         {
+            RefreshDiffList();
             if (MiniMap == null)
             {
                 return;
@@ -4474,20 +4929,66 @@ namespace DiffXL
         /// </summary>
         private void UpdateDiffStatus(DiffResult result)
         {
-            int textCount = result.Items.Count(i => i.Kind == DiffKind.Text);
-            int imageCount = result.Items.Count(i => i.Kind == DiffKind.Image);
-            int onlyCount = result.Items.Count(i =>
-                i.Kind == DiffKind.ImageOnlyLeft || i.Kind == DiffKind.ImageOnlyRight);
-            int structureCount = result.Items.Count(i => i.Kind == DiffKind.Structure);
+            int changed = 0;
+            int leftOnly = 0;
+            int rightOnly = 0;
+            int image = 0;
+            int structure = 0;
+            if (result != null && result.Items != null)
+            {
+                foreach (DiffItem item in result.Items)
+                {
+                    if (item == null)
+                    {
+                        continue;
+                    }
+
+                    if (item.Kind == DiffKind.Structure)
+                    {
+                        structure++;
+                        continue;
+                    }
+
+                    if (item.Kind == DiffKind.Image)
+                    {
+                        image++;
+                    }
+
+                    switch (DiffChangeClassifier.ClassifyItem(item))
+                    {
+                        case DiffChangeKind.LeftOnly:
+                            leftOnly++;
+                            break;
+                        case DiffChangeKind.RightOnly:
+                            rightOnly++;
+                            break;
+                        default:
+                            changed++;
+                            break;
+                    }
+                }
+            }
+
+            int total = changed + leftOnly + rightOnly + structure;
             StatusDiffText.Text = string.Format(
                 CultureInfo.InvariantCulture,
-                "差分 {0} 件（テキスト {1} / 画像 {2} / 片側のみ {3} / 構造 {4}）",
-                result.Items.Count,
-                textCount,
-                imageCount,
-                onlyCount,
-                structureCount);
-            FooterText.Text = "左:" + (LeftPane.IsOpen ? "開" : "閉") + " / 右:" + (RightPane.IsOpen ? "開" : "閉");
+                "合計 {0}　変更 {1}　左側のみ {2}　右側のみ {3}　画像 {4}　構造 {5}",
+                total,
+                changed,
+                leftOnly,
+                rightOnly,
+                image,
+                structure);
+            UpdateFooterOpenState();
+        }
+
+        /// <summary>
+        /// フッタの読み込み状態（一文字表記は使わない）。
+        /// </summary>
+        private void UpdateFooterOpenState()
+        {
+            FooterText.Text = "左側: " + (LeftPane != null && LeftPane.IsOpen ? "読み込み済み" : "未選択")
+                + " / 右側: " + (RightPane != null && RightPane.IsOpen ? "読み込み済み" : "未選択");
         }
 
         /// <summary>
@@ -4532,7 +5033,7 @@ namespace DiffXL
         private void OnPaneOpened()
         {
             AttachScrollSync();
-            FooterText.Text = "左:" + (LeftPane.IsOpen ? "開" : "閉") + " / 右:" + (RightPane.IsOpen ? "開" : "閉");
+            UpdateFooterOpenState();
         }
 
         private void OnPaneOpenFailed(string message)

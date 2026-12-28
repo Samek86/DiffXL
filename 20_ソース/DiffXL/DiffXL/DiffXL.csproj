@@ -98,6 +98,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="VIEW\Controls\DiffListPanel.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="VIEW\Controls\TableDiffGrid.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -130,6 +134,7 @@
     <Compile Include="COMMON\AppSettings.cs" />
     <Compile Include="COMMON\AutoLiveTest.cs" />
     <Compile Include="COMMON\Common.cs" />
+    <Compile Include="COMMON\FileDropHelper.cs" />
     <Compile Include="COMMON\Log.cs" />
     <Compile Include="COMMON\NativeBootstrap.cs" />
     <Compile Include="COMMON\NativeInput.cs" />
@@ -171,6 +176,9 @@
     </Compile>
     <Compile Include="VIEW\Controls\ContentPane.xaml.cs">
       <DependentUpon>ContentPane.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="VIEW\Controls\DiffListPanel.xaml.cs">
+      <DependentUpon>DiffListPanel.xaml</DependentUpon>
     </Compile>
     <Compile Include="VIEW\Controls\TableDiffGrid.xaml.cs">
       <DependentUpon>TableDiffGrid.xaml</DependentUpon>

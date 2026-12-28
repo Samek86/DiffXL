@@ -426,6 +426,16 @@ namespace DiffXL.VIEW.Controls
         public event Action<string> OpenFailed;
 
         /// <summary>
+        /// .xlsx がこのペインにドロップされた（その側のファイル差し替え要求）。
+        /// </summary>
+        public event Action<string> FileDropped;
+
+        /// <summary>
+        /// .xlsx 以外がドロップされた（理由メッセージ）。
+        /// </summary>
+        public event Action<string> DropRejected;
+
+        /// <summary>
         /// オープン成功時イベント。
         /// </summary>
         public event Action OpenSucceeded;
@@ -439,6 +449,32 @@ namespace DiffXL.VIEW.Controls
         /// ファイルパスを設定する（Excel は起動しない。.xlsx の存在確認のみ）。
         /// </summary>
         /// <param name="path">xlsx パス</param>
+        private void Pane_DragOver(object sender, DragEventArgs e)
+        {
+            FileDropHelper.HandleDragOver(e);
+        }
+
+        private void Pane_Drop(object sender, DragEventArgs e)
+        {
+            System.Collections.Generic.List<string> files = FileDropHelper.GetDroppedXlsx(e);
+            if (files.Count == 0)
+            {
+                Action<string> rejected = DropRejected;
+                if (rejected != null)
+                {
+                    rejected("xlsx ファイルのみ対応しています");
+                }
+
+                return;
+            }
+
+            Action<string> handler = FileDropped;
+            if (handler != null)
+            {
+                handler(files[0]);
+            }
+        }
+
         public void OpenFile(string path)
         {
             if (string.IsNullOrWhiteSpace(path))

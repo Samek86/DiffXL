@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -45,6 +46,7 @@ namespace DiffXL.VIEW
             RightPath = null;
             LeftPathText.Text = "（未選択）";
             RightPathText.Text = "（未選択）";
+            DropStatusText.Text = string.Empty;
             LeftPathText.Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80));
             RightPathText.Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80));
             UpdateStartEnabled();
@@ -58,9 +60,15 @@ namespace DiffXL.VIEW
                 return;
             }
 
+            SetLeftPath(path);
+        }
+
+        private void SetLeftPath(string path)
+        {
             LeftPath = path;
             LeftPathText.Text = path;
             LeftPathText.Foreground = Brushes.Black;
+            DropStatusText.Text = string.Empty;
             UpdateStartEnabled();
         }
 
@@ -72,10 +80,55 @@ namespace DiffXL.VIEW
                 return;
             }
 
+            SetRightPath(path);
+        }
+
+        private void SetRightPath(string path)
+        {
             RightPath = path;
             RightPathText.Text = path;
             RightPathText.Foreground = Brushes.Black;
+            DropStatusText.Text = string.Empty;
             UpdateStartEnabled();
+        }
+
+        private void DropArea_DragOver(object sender, DragEventArgs e)
+        {
+            FileDropHelper.HandleDragOver(e);
+        }
+
+        private void LeftDropArea_Drop(object sender, DragEventArgs e)
+        {
+            List<string> files = FileDropHelper.GetDroppedXlsx(e);
+            if (files.Count == 0)
+            {
+                DropStatusText.Text = "xlsx ファイルのみ対応しています";
+                return;
+            }
+
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            SetLeftPath(files[0]);
+            if (files.Count >= 2)
+            {
+                SetRightPath(files[1]);
+            }
+        }
+
+        private void RightDropArea_Drop(object sender, DragEventArgs e)
+        {
+            List<string> files = FileDropHelper.GetDroppedXlsx(e);
+            if (files.Count == 0)
+            {
+                DropStatusText.Text = "xlsx ファイルのみ対応しています";
+                return;
+            }
+
+            files.Sort(StringComparer.OrdinalIgnoreCase);
+            SetRightPath(files[0]);
+            if (files.Count >= 2 && string.IsNullOrEmpty(LeftPath))
+            {
+                SetLeftPath(files[1]);
+            }
         }
 
         private void BtnStartCompare_Click(object sender, RoutedEventArgs e)
