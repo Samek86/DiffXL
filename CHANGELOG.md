@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+## [0.2.0-beta.2] - 2026-12-29
+
 ### Added
 
 - 下部「差分一覧」パネル（種類／シート／位置／左側の内容／右側の内容）。行クリックで左右本文と MiniMap が同じペアへ移動し、F8 移動と選択が連動。Ctrl+L で折りたたみ
@@ -92,6 +94,7 @@
 - 本バージョンは **ベータ版** です。API・比較結果・UI は今後変更される可能性があります。
 - 対象は Windows x64 / `.xlsx` のみです（後続の 0.2.0-beta.1 で Excel 必須を撤廃）。
 
-[Unreleased]: https://github.com/Samek86/DiffXL/compare/v0.2.0-beta.1...HEAD
+[Unreleased]: https://github.com/Samek86/DiffXL/compare/v0.2.0-beta.2...HEAD
+[0.2.0-beta.2]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.2
 [0.2.0-beta.1]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.1
 [0.1.0-beta.1]: https://github.com/Samek86/DiffXL/releases/tag/v0.1.0-beta.1
