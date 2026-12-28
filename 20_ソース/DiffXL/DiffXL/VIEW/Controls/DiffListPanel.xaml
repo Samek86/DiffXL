@@ -29,26 +29,26 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center">
                     <ToggleButton
-                        x:Name="FilterAll"
+                        x:Name="FilterAllBtn"
                         Style="{StaticResource ToolBarToggleButtonStyle}"
                         Content="すべて"
                         Margin="0,0,4,0"
                         IsChecked="True"
                         Click="Filter_Click" />
                     <ToggleButton
-                        x:Name="FilterChanged"
+                        x:Name="FilterChangedBtn"
                         Style="{StaticResource ToolBarToggleButtonStyle}"
                         Content="変更"
                         Margin="0,0,4,0"
                         Click="Filter_Click" />
                     <ToggleButton
-                        x:Name="FilterLeftOnly"
+                        x:Name="FilterLeftOnlyBtn"
                         Style="{StaticResource ToolBarToggleButtonStyle}"
                         Content="左側のみ"
                         Margin="0,0,4,0"
                         Click="Filter_Click" />
                     <ToggleButton
-                        x:Name="FilterRightOnly"
+                        x:Name="FilterRightOnlyBtn"
                         Style="{StaticResource ToolBarToggleButtonStyle}"
                         Content="右側のみ"
                         Margin="0,0,4,0"

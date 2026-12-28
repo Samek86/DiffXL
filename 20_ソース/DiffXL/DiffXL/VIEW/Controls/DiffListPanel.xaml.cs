@@ -429,24 +429,24 @@ namespace DiffXL.VIEW.Controls
 
         private void SyncFilterButtons()
         {
-            FilterAll.IsChecked = _filter == DiffChangeFilter.All;
-            FilterChanged.IsChecked = _filter == DiffChangeFilter.Changed;
-            FilterLeftOnly.IsChecked = _filter == DiffChangeFilter.LeftOnly;
-            FilterRightOnly.IsChecked = _filter == DiffChangeFilter.RightOnly;
+            FilterAllBtn.IsChecked = _filter == DiffChangeFilter.All;
+            FilterChangedBtn.IsChecked = _filter == DiffChangeFilter.Changed;
+            FilterLeftOnlyBtn.IsChecked = _filter == DiffChangeFilter.LeftOnly;
+            FilterRightOnlyBtn.IsChecked = _filter == DiffChangeFilter.RightOnly;
         }
 
         private void Filter_Click(object sender, RoutedEventArgs e)
         {
             DiffChangeFilter next = DiffChangeFilter.All;
-            if (ReferenceEquals(sender, FilterChanged))
+            if (ReferenceEquals(sender, FilterChangedBtn))
             {
                 next = DiffChangeFilter.Changed;
             }
-            else if (ReferenceEquals(sender, FilterLeftOnly))
+            else if (ReferenceEquals(sender, FilterLeftOnlyBtn))
             {
                 next = DiffChangeFilter.LeftOnly;
             }
-            else if (ReferenceEquals(sender, FilterRightOnly))
+            else if (ReferenceEquals(sender, FilterRightOnlyBtn))
             {
                 next = DiffChangeFilter.RightOnly;
             }
