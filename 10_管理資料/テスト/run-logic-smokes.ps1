@@ -51,7 +51,8 @@ $names = @(
     'TableRowDiffSmoke',
     'TableDetectorSmoke',
     'DiffPairIndexSmoke',
-    'SheetLazyCompareSmoke'
+    'SheetLazyCompareSmoke',
+    'AlignmentRegressionSmoke'
 )
 
 Write-Host "Root=$root"
