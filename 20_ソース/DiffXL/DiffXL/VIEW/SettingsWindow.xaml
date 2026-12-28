@@ -215,6 +215,66 @@
                 </Grid>
 
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <iconPacks:PackIconPhosphorIcons Kind="GitDiff" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.Accent}" />
+                    <TextBlock
+                        FontSize="16"
+                        FontWeight="SemiBold"
+                        VerticalAlignment="Center"
+                        Text="比較ルール" />
+                </StackPanel>
+
+                <CheckBox
+                    x:Name="IgnoreWhitespaceCheck"
+                    Margin="0,0,0,8"
+                    Content="前後・連続空白を無視する"
+                    ToolTip="Diff.IgnoreWhitespace" />
+                <CheckBox
+                    x:Name="IgnoreCaseCheck"
+                    Margin="0,0,0,8"
+                    Content="大文字小文字を無視する"
+                    ToolTip="Diff.IgnoreCase" />
+                <CheckBox
+                    x:Name="EmptyEqualsZeroCheck"
+                    Margin="0,0,0,8"
+                    Content="空セルと 0 を同一視する"
+                    ToolTip="Diff.EmptyEqualsZero" />
+
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="88" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="数値許容差（絶対値、0 で無効）" />
+                    <TextBox x:Name="NumericToleranceAbsoluteBox" Grid.Column="1" Padding="4,4" Text="0" />
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="88" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="数値許容差（パーセント、0 で無効）" />
+                    <TextBox x:Name="NumericTolerancePercentBox" Grid.Column="1" Padding="4,4" Text="0" />
+                </Grid>
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="88" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" VerticalAlignment="Center" Text="表のキー列（1 始まり）" />
+                    <TextBox
+                        x:Name="KeyColumnsBox"
+                        Grid.Column="1"
+                        Padding="4,4"
+                        Text=""
+                        ToolTip="例: 1 または 1,2。空欄でキー対応なし（従来の順序アライン）" />
+                </Grid>
+                <TextBlock
+                    Margin="0,0,0,16"
+                    Foreground="{StaticResource Brush.TextMuted}"
+                    TextWrapping="Wrap"
+                    Text="キー列を指定すると、順序が入れ替わった表の行をキーで対応付け「移動」と表示します。比較ルールとキー列は次回の比較（再比較）から反映されます。" />
+
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                     <iconPacks:PackIconPhosphorIcons Kind="ArrowsDownUp" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.Accent}" />
                     <TextBlock
                         FontSize="16"
@@ -233,7 +293,7 @@
                 <CheckBox
                     x:Name="ShowSyncToastOnJumpCheck"
                     Margin="0,0,0,8"
-                    Content="再同期メッセージ（ジャンプ時の短い通知）"
+                    Content="再同期メッセージをステータスバーに表示する"
                     IsChecked="True"
                     ToolTip="Ui.ShowSyncToastOnJump" />
 

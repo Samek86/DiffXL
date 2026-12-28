@@ -99,6 +99,38 @@ namespace DiffXL.VIEW
                     ((int)Math.Round(ImageFillOpacitySlider.Value)).ToString(CultureInfo.InvariantCulture) + "%";
             }
 
+            if (IgnoreWhitespaceCheck != null)
+            {
+                IgnoreWhitespaceCheck.IsChecked = d.IgnoreWhitespace;
+            }
+
+            if (IgnoreCaseCheck != null)
+            {
+                IgnoreCaseCheck.IsChecked = d.IgnoreCase;
+            }
+
+            if (EmptyEqualsZeroCheck != null)
+            {
+                EmptyEqualsZeroCheck.IsChecked = d.EmptyEqualsZero;
+            }
+
+            if (NumericToleranceAbsoluteBox != null)
+            {
+                NumericToleranceAbsoluteBox.Text =
+                    d.NumericToleranceAbsolute.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (NumericTolerancePercentBox != null)
+            {
+                NumericTolerancePercentBox.Text =
+                    d.NumericTolerancePercent.ToString(CultureInfo.InvariantCulture);
+            }
+
+            if (KeyColumnsBox != null)
+            {
+                KeyColumnsBox.Text = d.KeyColumnsText ?? string.Empty;
+            }
+
             UiSettings ui = (AppSettings.Current != null && AppSettings.Current.Ui != null)
                 ? AppSettings.Current.Ui
                 : new UiSettings();
@@ -311,6 +343,19 @@ namespace DiffXL.VIEW
             AppSettings.Current.Diff.ImageHighlightFillColor = imageStyle.ToHexArgbFill();
             AppSettings.Current.Diff.ImageHighlightBorderThickness = imageStyle.BorderThickness;
 
+            AppSettings.Current.Diff.IgnoreWhitespace =
+                IgnoreWhitespaceCheck != null && IgnoreWhitespaceCheck.IsChecked == true;
+            AppSettings.Current.Diff.IgnoreCase =
+                IgnoreCaseCheck != null && IgnoreCaseCheck.IsChecked == true;
+            AppSettings.Current.Diff.EmptyEqualsZero =
+                EmptyEqualsZeroCheck != null && EmptyEqualsZeroCheck.IsChecked == true;
+            AppSettings.Current.Diff.NumericToleranceAbsolute =
+                ParseNonNegativeDouble(NumericToleranceAbsoluteBox);
+            AppSettings.Current.Diff.NumericTolerancePercent =
+                ParseNonNegativeDouble(NumericTolerancePercentBox);
+            AppSettings.Current.Diff.KeyColumnsText =
+                KeyColumnsBox != null ? (KeyColumnsBox.Text ?? string.Empty).Trim() : string.Empty;
+
             AppSettings.Current.Ui.SyncScroll = SyncScrollCheck != null && SyncScrollCheck.IsChecked == true;
             AppSettings.Current.Ui.ShowSyncToastOnJump = ShowSyncToastOnJumpCheck == null
                 || ShowSyncToastOnJumpCheck.IsChecked == true;
@@ -353,6 +398,28 @@ namespace DiffXL.VIEW
 
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 0 以上の小数を UI から読む（不正時は 0）。
+        /// </summary>
+        private static double ParseNonNegativeDouble(System.Windows.Controls.TextBox box)
+        {
+            double value;
+            if (box != null
+                && double.TryParse(
+                    (box.Text ?? string.Empty).Trim(),
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out value)
+                && value > 0
+                && !double.IsNaN(value)
+                && !double.IsInfinity(value))
+            {
+                return value;
+            }
+
+            return 0;
         }
 
         /// <summary>

@@ -77,6 +77,26 @@ namespace DiffXL.COMMON
         /// 有意差分として残す最小連結面積（px）。既定 25。
         /// </summary>
         public int ImageMinRegionArea { get; set; } = 25;
+
+        /// <summary>比較ルール: 前後・連続空白を無視する。既定 false。</summary>
+        public bool IgnoreWhitespace { get; set; }
+
+        /// <summary>比較ルール: 大文字小文字を無視する。既定 false。</summary>
+        public bool IgnoreCase { get; set; }
+
+        /// <summary>比較ルール: 数値許容差（絶対値）。0 で無効。</summary>
+        public double NumericToleranceAbsolute { get; set; }
+
+        /// <summary>比較ルール: 数値許容差（パーセント）。0 で無効。</summary>
+        public double NumericTolerancePercent { get; set; }
+
+        /// <summary>比較ルール: 空セルと 0 を同一視する。既定 false。</summary>
+        public bool EmptyEqualsZero { get; set; }
+
+        /// <summary>
+        /// 表のキー列（1 始まり、カンマ区切り。例 "1" / "1,2"）。空欄でキー対応なし。
+        /// </summary>
+        public string KeyColumnsText { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -293,6 +313,20 @@ namespace DiffXL.COMMON
             {
                 model.Diff.ImageMinRegionArea = 1000000;
             }
+
+            if (model.Diff.NumericToleranceAbsolute < 0
+                || double.IsNaN(model.Diff.NumericToleranceAbsolute))
+            {
+                model.Diff.NumericToleranceAbsolute = 0;
+            }
+
+            if (model.Diff.NumericTolerancePercent < 0
+                || double.IsNaN(model.Diff.NumericTolerancePercent))
+            {
+                model.Diff.NumericTolerancePercent = 0;
+            }
+
+            model.Diff.KeyColumnsText = (model.Diff.KeyColumnsText ?? string.Empty).Trim();
 
             if (string.IsNullOrWhiteSpace(model.Log.Level))
             {

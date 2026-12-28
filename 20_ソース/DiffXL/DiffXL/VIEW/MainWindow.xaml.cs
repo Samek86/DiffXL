@@ -2550,6 +2550,65 @@ namespace DiffXL
         }
 
         /// <summary>
+        /// 設定の比較ルールとキー列を比較オプションへ反映する。
+        /// </summary>
+        private static void ApplyCompareSettings(CompareOptions options)
+        {
+            if (options == null)
+            {
+                return;
+            }
+
+            DiffSettings d = AppSettings.Current != null ? AppSettings.Current.Diff : null;
+            if (d == null)
+            {
+                options.Rules = null;
+                options.KeyColumns = null;
+                return;
+            }
+
+            options.Rules = new CompareRules
+            {
+                IgnoreWhitespace = d.IgnoreWhitespace,
+                IgnoreCase = d.IgnoreCase,
+                NumericToleranceAbsolute = d.NumericToleranceAbsolute,
+                NumericTolerancePercent = d.NumericTolerancePercent,
+                EmptyEqualsZero = d.EmptyEqualsZero
+            };
+            options.KeyColumns = ParseKeyColumns(d.KeyColumnsText);
+        }
+
+        /// <summary>
+        /// "1,2" 形式（1 始まり）を 0 始まり列 index 一覧へ。空・不正のみなら null。
+        /// </summary>
+        private static List<int> ParseKeyColumns(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            var result = new List<int>();
+            foreach (string part in text.Split(new[] { ',', ' ', '、' },
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                int value;
+                if (int.TryParse(part.Trim(), NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out value)
+                    && value >= 1 && value <= 1024)
+                {
+                    int index = value - 1;
+                    if (!result.Contains(index))
+                    {
+                        result.Add(index);
+                    }
+                }
+            }
+
+            return result.Count > 0 ? result : null;
+        }
+
+        /// <summary>
         /// 比較エンジンのみ実行する。
         /// </summary>
         private async Task RunCompareOnlyAsync(bool showLoading = true)
@@ -2607,6 +2666,7 @@ namespace DiffXL
                     }
 
                     options.CancellationToken = _compareCts.Token;
+                    ApplyCompareSettings(options);
                 }
 
                 result = await Task.Run(() => new DiffEngine().Compare(left, right, options, progress));
@@ -2764,6 +2824,7 @@ namespace DiffXL
                 if (options != null)
                 {
                     options.CancellationToken = _compareCts.Token;
+                    ApplyCompareSettings(options);
                 }
 
                 var pair = new SheetPair { LeftSheet = leftSheet, RightSheet = rightSheet };
