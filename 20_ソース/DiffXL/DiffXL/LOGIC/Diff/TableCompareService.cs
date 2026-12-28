@@ -27,11 +27,13 @@ namespace DiffXL.LOGIC.Diff
         /// <param name="leftTables">左シートのテーブル一覧</param>
         /// <param name="rightTables">右シートのテーブル一覧</param>
         /// <param name="pair">シート対応</param>
+        /// <param name="keyColumns">行キー列（null/空なら従来の AlignRows）</param>
         /// <returns>差分一覧（空でも null ではない）</returns>
         public static IList<DiffItem> Compare(
             IList<TableBlock> leftTables,
             IList<TableBlock> rightTables,
-            SheetPair pair)
+            SheetPair pair,
+            IList<int> keyColumns = null)
         {
             var items = new List<DiffItem>();
 
@@ -54,7 +56,7 @@ namespace DiffXL.LOGIC.Diff
                 {
                     TableBlock lt = left[step.LeftIndex];
                     TableBlock rt = right[step.RightIndex];
-                    CompareMatchedTables(lt, rt, sheetL, sheetR, items);
+                    CompareMatchedTables(lt, rt, sheetL, sheetR, items, keyColumns);
                 }
                 else if (step.Op == AlignOp.SkipLeft)
                 {
@@ -79,7 +81,8 @@ namespace DiffXL.LOGIC.Diff
             TableBlock rightTable,
             string sheetL,
             string sheetR,
-            List<DiffItem> items)
+            List<DiffItem> items,
+            IList<int> keyColumns)
         {
             IList<IList<CellContent>> leftRows =
                 leftTable != null && leftTable.Rows != null
@@ -93,7 +96,10 @@ namespace DiffXL.LOGIC.Diff
             string tableIdL = leftTable != null ? leftTable.Id : null;
             string tableIdR = rightTable != null ? rightTable.Id : null;
 
-            IList<AlignStep> rowSteps = TableRowAligner.AlignRows(leftRows, rightRows);
+            bool useKeys = keyColumns != null && keyColumns.Count > 0;
+            IList<AlignStep> rowSteps = useKeys
+                ? TableRowAligner.AlignRowsByKey(leftRows, rightRows, keyColumns)
+                : TableRowAligner.AlignRows(leftRows, rightRows);
 
             foreach (AlignStep step in rowSteps)
             {
@@ -123,6 +129,7 @@ namespace DiffXL.LOGIC.Diff
                 {
                     IList<CellContent> lrow = leftRows[step.LeftIndex];
                     IList<CellContent> rrow = rightRows[step.RightIndex];
+                    int before = items.Count;
                     EmitCellChanges(
                         lrow,
                         rrow,
@@ -133,6 +140,19 @@ namespace DiffXL.LOGIC.Diff
                         step.LeftIndex,
                         step.RightIndex,
                         items);
+                    // キー一致の移動でセル変更が無いときも、移動が見えるよう 1 件出す
+                    if (step.IsMoved && items.Count == before)
+                    {
+                        items.Add(CreateRowMove(
+                            lrow,
+                            rrow,
+                            sheetL,
+                            sheetR,
+                            tableIdL,
+                            tableIdR,
+                            step.LeftIndex,
+                            step.RightIndex));
+                    }
                 }
             }
         }
@@ -244,6 +264,42 @@ namespace DiffXL.LOGIC.Diff
                     OrderHint = PickOrderHint(lc, rc, rowIndexL, rowIndexR)
                 });
             }
+        }
+
+        /// <summary>
+        /// キー一致で位置が変わった行の TableRowMove DiffItem を生成する。
+        /// </summary>
+        private static DiffItem CreateRowMove(
+            IList<CellContent> leftRow,
+            IList<CellContent> rightRow,
+            string sheetL,
+            string sheetR,
+            string tableIdL,
+            string tableIdR,
+            int rowIndexL,
+            int rowIndexR)
+        {
+            CellContent firstL = FirstCell(leftRow);
+            CellContent firstR = FirstCell(rightRow);
+
+            return new DiffItem
+            {
+                Kind = DiffKind.TableRowMove,
+                SheetLeft = sheetL,
+                SheetRight = sheetR,
+                AddressLeft = firstL != null ? firstL.Address : null,
+                AddressRight = firstR != null ? firstR.Address : null,
+                TableIdLeft = tableIdL,
+                TableIdRight = tableIdR,
+                RowIndexLeft = rowIndexL,
+                RowIndexRight = rowIndexR,
+                Summary = string.Format(
+                    CultureInfo.InvariantCulture,
+                    "行移動: キー一致で対応（左行{0} ↔ 右行{1}）",
+                    rowIndexL + 1,
+                    rowIndexR + 1),
+                OrderHint = PickOrderHint(firstL, firstR, rowIndexL, rowIndexR)
+            };
         }
 
         /// <summary>

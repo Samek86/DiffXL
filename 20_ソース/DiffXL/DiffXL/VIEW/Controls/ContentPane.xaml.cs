@@ -132,6 +132,9 @@ namespace DiffXL.VIEW.Controls
         /// <summary>差分の向きフィルタ（変更/左側のみ/右側のみ。本文は隠さない）。</summary>
         private DiffChangeFilter _changeFilter = DiffChangeFilter.All;
 
+        /// <summary>テーブル行キー列（null/空なら従来アライン）。Load 前に設定する。</summary>
+        private IList<int> _keyColumns;
+
         /// <summary>実現範囲。</summary>
         private int _firstRealized = -1;
 
@@ -142,6 +145,15 @@ namespace DiffXL.VIEW.Controls
         {
             InitializeComponent();
             SyncKindFilterChips();
+        }
+
+        /// <summary>
+        /// テーブル行対応に使うキー列（行内 0 始まり）。null/空なら従来の順序保存アライン。
+        /// </summary>
+        public IList<int> KeyColumns
+        {
+            get { return _keyColumns; }
+            set { _keyColumns = value; }
         }
 
         /// <summary>
@@ -468,7 +480,7 @@ namespace DiffXL.VIEW.Controls
             SheetContent leftSheet = isLeft ? sheet : partnerSheet;
             SheetContent rightSheet = isLeft ? partnerSheet : sheet;
 
-            AttachLayout(ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet));
+            AttachLayout(ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet, KeyColumns));
             _pairs = _layout != null ? _layout.Pairs : new List<ContentStreamPair>();
 
             string side = isLeft ? "左" : "右";
@@ -875,7 +887,8 @@ namespace DiffXL.VIEW.Controls
 
             if (item.Kind == DiffKind.TableRowDelete
                 || item.Kind == DiffKind.TableRowInsert
-                || item.Kind == DiffKind.TableCellChange)
+                || item.Kind == DiffKind.TableCellChange
+                || item.Kind == DiffKind.TableRowMove)
             {
                 int targetRow = TextDiffService.ParseAnchorRow(item.AddressLeft);
                 if (targetRow <= 0)
@@ -1654,7 +1667,15 @@ namespace DiffXL.VIEW.Controls
             if (pair.Op == AlignOp.Match)
             {
                 matchCellChange = HasRowCellChange(leftCells, rightCells);
-                marker = matchCellChange ? "± 変更" : "＝";
+                if (pair.IsMoved)
+                {
+                    marker = matchCellChange ? "移動+変更" : "移動";
+                }
+                else
+                {
+                    marker = matchCellChange ? "± 変更" : "＝";
+                }
+
                 markerOn = Frozen(0xFF, 0xCA, 0x8A, 0x04);
                 markerFg = matchCellChange && _highlightVisible ? markerOn : markerOff;
                 rowBg = Frozen(0xFF, 0xFF, 0xFF, 0xFF);
@@ -2074,7 +2095,8 @@ namespace DiffXL.VIEW.Controls
 
                 if (d.Kind != DiffKind.TableRowDelete
                     && d.Kind != DiffKind.TableRowInsert
-                    && d.Kind != DiffKind.TableCellChange)
+                    && d.Kind != DiffKind.TableCellChange
+                    && d.Kind != DiffKind.TableRowMove)
                 {
                     continue;
                 }
@@ -2095,7 +2117,8 @@ namespace DiffXL.VIEW.Controls
                     if (d != null
                         && (d.Kind == DiffKind.TableRowDelete
                             || d.Kind == DiffKind.TableRowInsert
-                            || d.Kind == DiffKind.TableCellChange))
+                            || d.Kind == DiffKind.TableCellChange
+                            || d.Kind == DiffKind.TableRowMove))
                     {
                         list.Add(d);
                     }
@@ -2484,7 +2507,8 @@ namespace DiffXL.VIEW.Controls
             {
                 return item.Kind == DiffKind.TableRowDelete
                     || item.Kind == DiffKind.TableRowInsert
-                    || item.Kind == DiffKind.TableCellChange;
+                    || item.Kind == DiffKind.TableCellChange
+                    || item.Kind == DiffKind.TableRowMove;
             }
 
             if (filter == StreamKindFilter.Image)

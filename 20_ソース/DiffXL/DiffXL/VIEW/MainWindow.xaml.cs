@@ -4031,6 +4031,7 @@ namespace DiffXL
             });
 
             DiffResult result = null;
+            _compareCts = new System.Threading.CancellationTokenSource();
             try
             {
                 string left = _session.LeftPath;
@@ -4051,9 +4052,18 @@ namespace DiffXL
                             RightSheet = combo.RightSheet
                         };
                     }
+
+                    options.CancellationToken = _compareCts.Token;
                 }
 
                 result = await Task.Run(() => new DiffEngine().Compare(left, right, options, progress));
+            }
+            catch (OperationCanceledException)
+            {
+                StatusText.Text = _session.LastResult != null
+                    ? "比較を中断しました（前回の結果を表示中）"
+                    : "比較を中断しました";
+                return;
             }
             catch (Exception ex)
             {
@@ -4071,6 +4081,12 @@ namespace DiffXL
                 if (showLoading)
                 {
                     HideLoading();
+                }
+
+                if (_compareCts != null)
+                {
+                    _compareCts.Dispose();
+                    _compareCts = null;
                 }
             }
 
@@ -4185,12 +4201,18 @@ namespace DiffXL
                 LoadingDetail.Text = msg;
                 StatusText.Text = msg;
             });
+            _compareCts = new System.Threading.CancellationTokenSource();
             try
             {
                 DiffResult acc = _session.LastResult;
                 string left = _session.LeftPath;
                 string right = _session.RightPath;
                 CompareOptions options = _session.Options;
+                if (options != null)
+                {
+                    options.CancellationToken = _compareCts.Token;
+                }
+
                 var pair = new SheetPair { LeftSheet = leftSheet, RightSheet = rightSheet };
                 await Task.Run(() => new DiffEngine().CompareSheetPair(
                     acc, left, right, pair, options, progress));
@@ -4198,6 +4220,12 @@ namespace DiffXL
                 RefreshMiniMapForCurrentSheet();
                 UpdateDiffStatus(acc);
                 StatusText.Text = FormatCompareStatus(acc);
+            }
+            catch (OperationCanceledException)
+            {
+                StatusText.Text = _session.LastResult != null
+                    ? "比較を中断しました（前回の結果を表示中）"
+                    : "比較を中断しました";
             }
             catch (Exception ex)
             {
@@ -4208,6 +4236,11 @@ namespace DiffXL
             {
                 _session.IsBusy = false;
                 HideLoading();
+                if (_compareCts != null)
+                {
+                    _compareCts.Dispose();
+                    _compareCts = null;
+                }
             }
         }
 
@@ -4225,8 +4258,21 @@ namespace DiffXL
             // 新旧シートで共有レイアウトが混ざらないようキャッシュを破棄
             ContentStreamBuilder.ClearLayoutCache();
 
+            IList<int> keyColumns = _session != null && _session.Options != null
+                ? _session.Options.KeyColumns
+                : null;
+            if (LeftPane != null)
+            {
+                LeftPane.KeyColumns = keyColumns;
+            }
+
+            if (RightPane != null)
+            {
+                RightPane.KeyColumns = keyColumns;
+            }
+
             // 展開済みレイアウト構築 → Attach → 同一 pair の片側 Text を 1 件に
-            DiffResultLinker.AttachExpandedLayouts(result);
+            DiffResultLinker.AttachExpandedLayouts(result, keyColumns);
             DiffResultLinker.MergeOneSidedTextsOnSamePair(result);
 
             string leftPreferred = null;

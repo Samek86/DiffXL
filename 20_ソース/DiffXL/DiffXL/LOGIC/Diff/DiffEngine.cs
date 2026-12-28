@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using DiffXL.COMMON;
 
 namespace DiffXL.LOGIC.Diff
@@ -37,6 +38,8 @@ namespace DiffXL.LOGIC.Diff
 
             try
             {
+                // 事前キャンセルはファイル検証より先に見る（スモークが存在しないパスでも型を確認できる）
+                ThrowIfCancelled(options);
                 ValidateXlsx(leftPath, "左");
                 ValidateXlsx(rightPath, "右");
                 Report(progress, "キャッシュを準備しています...");
@@ -74,6 +77,7 @@ namespace DiffXL.LOGIC.Diff
                 result.ScrollMaps = new ContentScrollMapSet();
                 result.Alignments = new List<SheetAlignment>();
 
+                ThrowIfCancelled(options);
                 Report(progress, "ブックを読み込んでいます...");
                 bool lazy = options != null && options.LazySheets;
                 result.IsLazy = lazy;
@@ -140,6 +144,7 @@ namespace DiffXL.LOGIC.Diff
                     foreach (SheetPair pair in match.Pairs)
                     {
                         pairIndex++;
+                        ThrowIfCancelled(options);
                         if (!ContainsPair(pairsToCompare, pair))
                         {
                             continue;
@@ -174,6 +179,7 @@ namespace DiffXL.LOGIC.Diff
                             pair,
                             maskDir,
                             pairIndex,
+                            options,
                             out pairTable,
                             out pairImage);
                         tableAcc += pairTable;
@@ -198,8 +204,11 @@ namespace DiffXL.LOGIC.Diff
                     .ToList();
 
                 // 展開済みストリームへ付着し、同一 pair の片側 Text を 1 件にまとめる
+                ThrowIfCancelled(options);
                 var swLayout = Stopwatch.StartNew();
-                DiffResultLinker.AttachExpandedLayouts(result);
+                DiffResultLinker.AttachExpandedLayouts(
+                    result,
+                    options != null ? options.KeyColumns : null);
                 DiffResultLinker.MergeOneSidedTextsOnSamePair(result);
                 swLayout.Stop();
                 result.Timings.LayoutMs = swLayout.ElapsedMilliseconds;
@@ -219,6 +228,10 @@ namespace DiffXL.LOGIC.Diff
                     result.CacheDirectory));
                 Report(progress, "比較完了");
                 return result;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -282,8 +295,10 @@ namespace DiffXL.LOGIC.Diff
                 return;
             }
 
+            ThrowIfCancelled(options);
             ValidateXlsx(leftPath, "左");
             ValidateXlsx(rightPath, "右");
+            ThrowIfCancelled(options);
             Report(progress, "シートを読み込んでいます...");
 
             string cacheRoot = result.CacheDirectory;
@@ -341,7 +356,7 @@ namespace DiffXL.LOGIC.Diff
                 long pairTable;
                 long pairImage;
                 AppendPairContentDiffs(
-                    result, leftSheet, rightSheet, pair, maskDir, pairIndex,
+                    result, leftSheet, rightSheet, pair, maskDir, pairIndex, options,
                     out pairTable, out pairImage);
                 RememberCompared(result, pair);
                 result.Timings.ReadMs = swRead.ElapsedMilliseconds;
@@ -349,8 +364,11 @@ namespace DiffXL.LOGIC.Diff
                 result.Timings.ImageMs = pairImage;
             }
 
+            ThrowIfCancelled(options);
             var swLayout = Stopwatch.StartNew();
-            DiffResultLinker.AttachExpandedLayouts(result);
+            DiffResultLinker.AttachExpandedLayouts(
+                result,
+                options != null ? options.KeyColumns : null);
             DiffResultLinker.MergeOneSidedTextsOnSamePair(result);
             swLayout.Stop();
             result.Timings.LayoutMs = swLayout.ElapsedMilliseconds;
@@ -508,6 +526,7 @@ namespace DiffXL.LOGIC.Diff
             SheetPair pair,
             string maskDir,
             int pairIndex,
+            CompareOptions options,
             out long tableMs,
             out long imageMs)
         {
@@ -525,8 +544,9 @@ namespace DiffXL.LOGIC.Diff
                 result.Items.Add(item);
             }
 
+            IList<int> keyColumns = options != null ? options.KeyColumns : null;
             foreach (DiffItem item in TableCompareService.Compare(
-                leftSheet.Tables, rightSheet.Tables, pair))
+                leftSheet.Tables, rightSheet.Tables, pair, keyColumns))
             {
                 if (item == null)
                 {
@@ -540,6 +560,7 @@ namespace DiffXL.LOGIC.Diff
             sw.Stop();
             tableMs = sw.ElapsedMilliseconds;
 
+            ThrowIfCancelled(options);
             sw.Restart();
             AddImageDiffItems(
                 leftSheet.Images,
@@ -945,6 +966,17 @@ namespace DiffXL.LOGIC.Diff
                 " ({0}x{1})",
                 img.PixelWidth,
                 img.PixelHeight);
+        }
+
+        /// <summary>
+        /// 比較オプションの中断トークンがキャンセル済みなら OperationCanceledException を投げる。
+        /// </summary>
+        private static void ThrowIfCancelled(CompareOptions options)
+        {
+            if (options != null)
+            {
+                options.CancellationToken.ThrowIfCancellationRequested();
+            }
         }
 
         /// <summary>

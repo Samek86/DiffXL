@@ -70,6 +70,9 @@ namespace DiffXL.VIEW.Controls
         /// </summary>
         private int _lastKnownScrollCol = 1;
 
+        /// <summary>テーブル行キー列（ContentHost へ転送。Load 前に設定する）。</summary>
+        private IList<int> _keyColumns;
+
         /// <summary>
         /// ホイール等でスクロール操作が成功した直後（互換イベント・内容ビューでは未使用）。
         /// 引数: 自身, row, col, horizontal。
@@ -298,6 +301,23 @@ namespace DiffXL.VIEW.Controls
         public ContentPane ContentHostControl
         {
             get { return ContentHost; }
+        }
+
+        /// <summary>
+        /// テーブル行対応に使うキー列。ContentHost.KeyColumns へ転送する。
+        /// LoadWorkbookContent / ShowSheet の前に設定する。
+        /// </summary>
+        public IList<int> KeyColumns
+        {
+            get { return ContentHost != null ? ContentHost.KeyColumns : _keyColumns; }
+            set
+            {
+                _keyColumns = value;
+                if (ContentHost != null)
+                {
+                    ContentHost.KeyColumns = value;
+                }
+            }
         }
 
         /// <summary>
@@ -709,6 +729,7 @@ namespace DiffXL.VIEW.Controls
             IList<DiffItem> sheetDiffs = FilterDiffsForSheet(sheet);
             if (ContentHost != null)
             {
+                ContentHost.KeyColumns = _keyColumns;
                 ContentHost.Load(sheet, sheetDiffs, _isLeft, partner);
             }
         }

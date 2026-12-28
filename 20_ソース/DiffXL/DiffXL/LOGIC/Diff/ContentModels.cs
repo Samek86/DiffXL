@@ -239,5 +239,10 @@ namespace DiffXL.LOGIC.Diff
         /// 右系列のインデックス。SkipLeft 時は -1。
         /// </summary>
         public int RightIndex { get; set; }
+
+        /// <summary>
+        /// キー一致で対応したが左右の行位置が異なる（移動）なら true。既定 false。
+        /// </summary>
+        public bool IsMoved { get; set; }
     }
 }

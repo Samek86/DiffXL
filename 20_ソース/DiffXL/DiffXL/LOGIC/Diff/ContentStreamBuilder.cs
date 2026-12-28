@@ -80,6 +80,11 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>右ブロック（SkipLeft 時は null）。</summary>
         public ContentStreamBlock Right { get; set; }
 
+        /// <summary>
+        /// キー一致で対応したが左右の行位置が異なる（移動）なら true。既定 false。
+        /// </summary>
+        public bool IsMoved { get; set; }
+
         /// <summary>ジャンプ用の代表 OrderHint。</summary>
         public double OrderHint
         {
@@ -376,6 +381,7 @@ namespace DiffXL.LOGIC.Diff
         private static SheetContent _layoutCacheLeft;
         private static SheetContent _layoutCacheRight;
         private static ContentStreamLayout _layoutCache;
+        private static string _layoutCacheKeySig;
 
         /// <summary>
         /// ブロック一致の類似度しきい値（SequenceAligner 共通）。
@@ -570,23 +576,32 @@ namespace DiffXL.LOGIC.Diff
 
         /// <summary>
         /// 左右シートから展開済みストリームレイアウトを構築する。
-        /// 同一シート参照の連続呼び出しはキャッシュを返す（左右ペイン二重計算防止）。
+        /// 同一シート参照かつ同一キー列署名の連続呼び出しはキャッシュを返す（左右ペイン二重計算防止）。
         /// </summary>
-        public static ContentStreamLayout GetOrBuildLayout(SheetContent leftSheet, SheetContent rightSheet)
+        /// <param name="leftSheet">左シート</param>
+        /// <param name="rightSheet">右シート</param>
+        /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        public static ContentStreamLayout GetOrBuildLayout(
+            SheetContent leftSheet,
+            SheetContent rightSheet,
+            IList<int> keyColumns = null)
         {
+            string keySig = MakeKeyColumnsSignature(keyColumns);
             lock (LayoutCacheLock)
             {
                 if (_layoutCache != null
                     && ReferenceEquals(_layoutCacheLeft, leftSheet)
-                    && ReferenceEquals(_layoutCacheRight, rightSheet))
+                    && ReferenceEquals(_layoutCacheRight, rightSheet)
+                    && string.Equals(_layoutCacheKeySig, keySig, StringComparison.Ordinal))
                 {
                     return _layoutCache;
                 }
 
-                ContentStreamLayout layout = BuildLayout(leftSheet, rightSheet);
+                ContentStreamLayout layout = BuildLayout(leftSheet, rightSheet, keyColumns);
                 _layoutCacheLeft = leftSheet;
                 _layoutCacheRight = rightSheet;
                 _layoutCache = layout;
+                _layoutCacheKeySig = keySig;
                 return layout;
             }
         }
@@ -601,18 +616,25 @@ namespace DiffXL.LOGIC.Diff
                 _layoutCacheLeft = null;
                 _layoutCacheRight = null;
                 _layoutCache = null;
+                _layoutCacheKeySig = null;
             }
         }
 
         /// <summary>
         /// ブロック Align 後にテーブルをヘッダ＋行へ展開したレイアウトを返す。
         /// </summary>
-        public static ContentStreamLayout BuildLayout(SheetContent leftSheet, SheetContent rightSheet)
+        /// <param name="leftSheet">左シート</param>
+        /// <param name="rightSheet">右シート</param>
+        /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        public static ContentStreamLayout BuildLayout(
+            SheetContent leftSheet,
+            SheetContent rightSheet,
+            IList<int> keyColumns = null)
         {
             IList<ContentStreamBlock> leftBlocks = Build(leftSheet);
             IList<ContentStreamBlock> rightBlocks = Build(rightSheet);
             IList<ContentStreamPair> blockPairs = Align(leftBlocks, rightBlocks);
-            IList<ContentStreamPair> expanded = ExpandTables(blockPairs);
+            IList<ContentStreamPair> expanded = ExpandTables(blockPairs, keyColumns);
             return new ContentStreamLayout(expanded);
         }
 
@@ -620,7 +642,11 @@ namespace DiffXL.LOGIC.Diff
         /// テーブルブロックのペアを TableHeader + TableRow 列に展開する。
         /// 非テーブルはそのまま。
         /// </summary>
-        public static IList<ContentStreamPair> ExpandTables(IList<ContentStreamPair> pairs)
+        /// <param name="pairs">ブロック対応列</param>
+        /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        public static IList<ContentStreamPair> ExpandTables(
+            IList<ContentStreamPair> pairs,
+            IList<int> keyColumns = null)
         {
             var result = new List<ContentStreamPair>();
             if (pairs == null || pairs.Count == 0)
@@ -653,7 +679,7 @@ namespace DiffXL.LOGIC.Diff
                     continue;
                 }
 
-                ExpandOneTablePair(pair, result);
+                ExpandOneTablePair(pair, result, keyColumns);
             }
 
             return result;
@@ -662,7 +688,10 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// 1 テーブル対応をヘッダ＋行ペアへ展開する。
         /// </summary>
-        private static void ExpandOneTablePair(ContentStreamPair pair, List<ContentStreamPair> result)
+        private static void ExpandOneTablePair(
+            ContentStreamPair pair,
+            List<ContentStreamPair> result,
+            IList<int> keyColumns)
         {
             TableBlock leftTable = pair.Left != null ? pair.Left.Table : null;
             TableBlock rightTable = pair.Right != null ? pair.Right.Table : null;
@@ -687,7 +716,7 @@ namespace DiffXL.LOGIC.Diff
             IList<AlignStep> steps;
             if (leftTable != null && rightTable != null)
             {
-                steps = TableRowAligner.AlignRows(leftRows, rightRows);
+                steps = TableRowAligner.AlignRowsByKey(leftRows, rightRows, keyColumns);
             }
             else if (leftTable != null)
             {
@@ -746,7 +775,8 @@ namespace DiffXL.LOGIC.Diff
                 {
                     Op = step.Op,
                     Left = lb,
-                    Right = rb
+                    Right = rb,
+                    IsMoved = step.IsMoved
                 });
             }
         }
@@ -815,6 +845,30 @@ namespace DiffXL.LOGIC.Diff
             }
 
             return rowIndex + 1;
+        }
+
+        /// <summary>
+        /// キー列のキャッシュ署名（',' 結合。null/空は空文字）。
+        /// </summary>
+        private static string MakeKeyColumnsSignature(IList<int> keyColumns)
+        {
+            if (keyColumns == null || keyColumns.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < keyColumns.Count; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(',');
+                }
+
+                sb.Append(keyColumns[i].ToString(CultureInfo.InvariantCulture));
+            }
+
+            return sb.ToString();
         }
 
         /// <summary>

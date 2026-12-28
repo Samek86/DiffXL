@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading;
 using DiffXL.LOGIC.Diff;
 
 /// <summary>
@@ -22,6 +23,10 @@ class Program
         fail += Scenario7MixedStreamInsertedImage();
         fail += Scenario8BandDpEquivalence();
         fail += Scenario9PerformanceSanity();
+        fail += Scenario10KeyAlignmentReorder();
+        fail += Scenario11KeyAlignmentDuplicatesInsertEmpty();
+        fail += Scenario12EmptyKeyColumnsEqualsAlignRows();
+        fail += Scenario13PrecancelledCompareThrows();
 
         if (fail > 0)
         {
@@ -512,6 +517,249 @@ class Program
         return fail;
     }
 
+    /// <summary>
+    /// キー列あり: 右で行が 1,2,3,4 → 1,3,2,4 に入れ替わる。
+    /// 全 Match、入れ替わった行だけ IsMoved、Skip なし。
+    /// キー列なしは従来 AlignRows。順序保存 DP では
+    /// Match(0,0), SkipRight(1)=右の「3」, Match(1,2)=左「2」↔右「2」,
+    /// SkipLeft(2)=左の「3」, Match(3,3)。
+    /// 根拠: 行キー完全一致の類似度 1、SkipCost 0.4。
+    /// 経路 A（0-0, 1-2, 3-3 と Skip 2 回）と経路 B（0-0, 2-1, 3-3 と Skip 2 回）は
+    /// 同スコア 2.2。バックトラックは末尾 (4,4) から Match を優先するため
+    /// 先に Match(3,3) を取り、続いて SkipLeft(2) → Match(1,2) → SkipRight(1) → Match(0,0)
+    /// となる（AlignFull の同点規則: Match &gt;= best、SkipRight は SkipLeft より真に大きいときのみ）。
+    /// </summary>
+    static int Scenario10KeyAlignmentReorder()
+    {
+        IList<IList<CellContent>> left = new List<IList<CellContent>>
+        {
+            Row2(1, "1", "A"),
+            Row2(2, "2", "B"),
+            Row2(3, "3", "C"),
+            Row2(4, "4", "D")
+        };
+        IList<IList<CellContent>> right = new List<IList<CellContent>>
+        {
+            Row2(1, "1", "A"),
+            Row2(2, "3", "C"),
+            Row2(3, "2", "B"),
+            Row2(4, "4", "D")
+        };
+
+        int[] keys = { 0 };
+        IList<AlignStep> keyed = TableRowAligner.AlignRowsByKey(left, right, keys);
+        AlignStep[] expectedKeyed =
+        {
+            StepMoved(AlignOp.Match, 0, 0, false),
+            StepMoved(AlignOp.Match, 1, 2, true),
+            StepMoved(AlignOp.Match, 2, 1, true),
+            StepMoved(AlignOp.Match, 3, 3, false)
+        };
+        int fail = ExpectStepsMoved("scenario10 key-reorder", keyed, expectedKeyed);
+
+        int skip = 0;
+        if (keyed != null)
+        {
+            for (int i = 0; i < keyed.Count; i++)
+            {
+                if (keyed[i] != null && keyed[i].Op != AlignOp.Match)
+                {
+                    skip++;
+                }
+            }
+        }
+
+        if (skip != 0)
+        {
+            Console.WriteLine("FAIL scenario10 key-reorder expected no Skip actualSkip=" + skip);
+            fail++;
+        }
+
+        IList<AlignStep> noKey = TableRowAligner.AlignRowsByKey(left, right, null);
+        IList<AlignStep> today = TableRowAligner.AlignRows(left, right);
+        AlignStep[] expectedNoKey =
+        {
+            Step(AlignOp.Match, 0, 0),
+            Step(AlignOp.SkipRight, -1, 1),
+            Step(AlignOp.Match, 1, 2),
+            Step(AlignOp.SkipLeft, 2, -1),
+            Step(AlignOp.Match, 3, 3)
+        };
+        fail += ExpectSteps("scenario10 no-key AlignRowsByKey", noKey, expectedNoKey);
+        fail += ExpectSteps("scenario10 no-key AlignRows today", today, expectedNoKey);
+
+        if (fail == 0)
+        {
+            Console.WriteLine("OK scenario10 key-alignment-reorder");
+        }
+
+        return fail;
+    }
+
+    /// <summary>
+    /// 重複キー + 右挿入行 + 空キー行。
+    /// 各左右 index はちょうど 1 回。挿入行は SkipRight。重複キーは出現順で Match。
+    /// </summary>
+    static int Scenario11KeyAlignmentDuplicatesInsertEmpty()
+    {
+        IList<IList<CellContent>> left = new List<IList<CellContent>>
+        {
+            Row2(1, "A", "v1"),
+            Row2(2, "A", "v2"),
+            Row2(3, "", "emptyL"),
+            Row2(4, "B", "v3")
+        };
+        IList<IList<CellContent>> right = new List<IList<CellContent>>
+        {
+            Row2(1, "A", "v1"),
+            Row2(2, "NEW", "ins"),
+            Row2(3, "A", "v2"),
+            Row2(4, "", "emptyR"),
+            Row2(5, "B", "v3")
+        };
+
+        int[] keys = { 0 };
+        IList<AlignStep> steps = TableRowAligner.AlignRowsByKey(left, right, keys);
+        int fail = 0;
+        if (steps == null)
+        {
+            Console.WriteLine("FAIL scenario11 steps null");
+            return 1;
+        }
+
+        fail += ExpectIndexCoverage("scenario11", steps, left.Count, right.Count);
+
+        bool insertSkip = false;
+        int firstALeft = -1;
+        int firstARight = -1;
+        int secondALeft = -1;
+        int secondARight = -1;
+        for (int i = 0; i < steps.Count; i++)
+        {
+            AlignStep s = steps[i];
+            if (s == null)
+            {
+                continue;
+            }
+
+            if (s.Op == AlignOp.SkipRight && s.RightIndex == 1)
+            {
+                insertSkip = true;
+            }
+
+            if (s.Op == AlignOp.Match && s.LeftIndex == 0)
+            {
+                firstALeft = s.LeftIndex;
+                firstARight = s.RightIndex;
+            }
+
+            if (s.Op == AlignOp.Match && s.LeftIndex == 1)
+            {
+                secondALeft = s.LeftIndex;
+                secondARight = s.RightIndex;
+            }
+        }
+
+        if (!insertSkip)
+        {
+            Console.WriteLine("FAIL scenario11 inserted row not SkipRight");
+            DumpSteps(" actual", steps);
+            fail++;
+        }
+
+        if (firstARight != 0 || secondARight != 2)
+        {
+            Console.WriteLine(string.Format(
+                "FAIL scenario11 duplicate keys not occurrence order firstR={0} secondR={1} firstL={2} secondL={3}",
+                firstARight, secondARight, firstALeft, secondALeft));
+            DumpSteps(" actual", steps);
+            fail++;
+        }
+
+        if (fail == 0)
+        {
+            Console.WriteLine("OK scenario11 key-duplicates-insert-empty");
+        }
+
+        return fail;
+    }
+
+    /// <summary>
+    /// KeyColumns 空（null および空リスト）は AlignRows とステップ単位で一致する。
+    /// </summary>
+    static int Scenario12EmptyKeyColumnsEqualsAlignRows()
+    {
+        IList<IList<CellContent>> left = new List<IList<CellContent>>
+        {
+            Row4(1, "1", "A", "x", "p"),
+            Row4(2, "2", "B", "y", "q"),
+            Row4(3, "9", "Z", "z", "r"),
+            Row4(4, "3", "C", "w", "s")
+        };
+        IList<IList<CellContent>> right = new List<IList<CellContent>>
+        {
+            Row4(1, "1", "A", "x", "p"),
+            Row4(2, "INS", "Q", "q", "t"),
+            Row4(3, "2", "B", "CHANGED", "q"),
+            Row4(4, "3", "C", "w", "s")
+        };
+
+        IList<AlignStep> baseline = TableRowAligner.AlignRows(left, right);
+        IList<AlignStep> nullKeys = TableRowAligner.AlignRowsByKey(left, right, null);
+        IList<AlignStep> emptyKeys = TableRowAligner.AlignRowsByKey(left, right, new int[0]);
+
+        int fail = 0;
+        if (!StepsEqual(baseline, nullKeys))
+        {
+            Console.WriteLine("FAIL scenario12 null KeyColumns != AlignRows");
+            DumpSteps(" baseline", baseline);
+            DumpSteps(" nullKeys", nullKeys);
+            fail++;
+        }
+
+        if (!StepsEqual(baseline, emptyKeys))
+        {
+            Console.WriteLine("FAIL scenario12 empty KeyColumns != AlignRows");
+            DumpSteps(" baseline", baseline);
+            DumpSteps(" emptyKeys", emptyKeys);
+            fail++;
+        }
+
+        if (fail == 0)
+        {
+            Console.WriteLine("OK scenario12 empty-keycolumns-equals-alignrows");
+        }
+
+        return fail;
+    }
+
+    /// <summary>
+    /// 事前キャンセル済みトークンで DiffEngine.Compare は OperationCanceledException を投げる。
+    /// 存在しないパスでも、検証より先にキャンセルを見るので FileNotFound にはならない。
+    /// </summary>
+    static int Scenario13PrecancelledCompareThrows()
+    {
+        var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var options = new CompareOptions { CancellationToken = cts.Token };
+        try
+        {
+            new DiffEngine().Compare("no-such-left.xlsx", "no-such-right.xlsx", options);
+            Console.WriteLine("FAIL scenario13 expected OperationCanceledException");
+            return 1;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine("OK scenario13 precancelled-compare-throws");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("FAIL scenario13 unexpected " + ex.GetType().FullName + ": " + ex.Message);
+            return 1;
+        }
+    }
+
     static int CompareBandToFull(
         int caseIndex,
         int[] left,
@@ -851,6 +1099,94 @@ class Program
         return fail;
     }
 
+    static int ExpectStepsMoved(string name, IList<AlignStep> actual, AlignStep[] expected)
+    {
+        int fail = ExpectSteps(name, actual, expected);
+        if (actual == null || expected == null || actual.Count != expected.Length)
+        {
+            return fail == 0 ? 1 : fail;
+        }
+
+        for (int k = 0; k < expected.Length; k++)
+        {
+            if (actual[k] == null || actual[k].IsMoved != expected[k].IsMoved)
+            {
+                Console.WriteLine(string.Format(
+                    "FAIL {0} [{1}] IsMoved expected {2} actual {3}",
+                    name,
+                    k,
+                    expected[k].IsMoved,
+                    actual[k] != null && actual[k].IsMoved));
+                fail++;
+            }
+        }
+
+        return fail;
+    }
+
+    static int ExpectIndexCoverage(string name, IList<AlignStep> steps, int leftCount, int rightCount)
+    {
+        var leftSeen = new bool[leftCount];
+        var rightSeen = new bool[rightCount];
+        int fail = 0;
+        for (int i = 0; i < steps.Count; i++)
+        {
+            AlignStep s = steps[i];
+            if (s == null)
+            {
+                Console.WriteLine("FAIL " + name + " null step at " + i);
+                fail++;
+                continue;
+            }
+
+            if (s.LeftIndex >= 0)
+            {
+                if (s.LeftIndex >= leftCount || leftSeen[s.LeftIndex])
+                {
+                    Console.WriteLine("FAIL " + name + " left index " + s.LeftIndex + " duplicate or out of range");
+                    fail++;
+                }
+                else
+                {
+                    leftSeen[s.LeftIndex] = true;
+                }
+            }
+
+            if (s.RightIndex >= 0)
+            {
+                if (s.RightIndex >= rightCount || rightSeen[s.RightIndex])
+                {
+                    Console.WriteLine("FAIL " + name + " right index " + s.RightIndex + " duplicate or out of range");
+                    fail++;
+                }
+                else
+                {
+                    rightSeen[s.RightIndex] = true;
+                }
+            }
+        }
+
+        for (int i = 0; i < leftCount; i++)
+        {
+            if (!leftSeen[i])
+            {
+                Console.WriteLine("FAIL " + name + " left index " + i + " missing");
+                fail++;
+            }
+        }
+
+        for (int j = 0; j < rightCount; j++)
+        {
+            if (!rightSeen[j])
+            {
+                Console.WriteLine("FAIL " + name + " right index " + j + " missing");
+                fail++;
+            }
+        }
+
+        return fail;
+    }
+
     static bool StepsEqual(IList<AlignStep> a, IList<AlignStep> b)
     {
         if (a == null || b == null || a.Count != b.Count)
@@ -947,6 +1283,26 @@ class Program
             Op = op,
             LeftIndex = left,
             RightIndex = right
+        };
+    }
+
+    static AlignStep StepMoved(AlignOp op, int left, int right, bool moved)
+    {
+        return new AlignStep
+        {
+            Op = op,
+            LeftIndex = left,
+            RightIndex = right,
+            IsMoved = moved
+        };
+    }
+
+    static IList<CellContent> Row2(int row, string a, string b)
+    {
+        return new List<CellContent>
+        {
+            Cell(row, 1, a),
+            Cell(row, 2, b)
         };
     }
 

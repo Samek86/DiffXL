@@ -38,7 +38,8 @@ namespace DiffXL.LOGIC.Diff
         /// 各シートペアの展開済みレイアウト（GetOrBuildLayout）へ Attach する。
         /// </summary>
         /// <param name="result">比較結果（null 可）</param>
-        public static void AttachExpandedLayouts(DiffResult result)
+        /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        public static void AttachExpandedLayouts(DiffResult result, IList<int> keyColumns = null)
         {
             if (result == null || result.Items == null
                 || result.SheetPairs == null
@@ -58,7 +59,7 @@ namespace DiffXL.LOGIC.Diff
 
                 SheetContent leftSheet = FindSheet(result.LeftContent, pair.LeftSheet);
                 SheetContent rightSheet = FindSheet(result.RightContent, pair.RightSheet);
-                ContentStreamLayout layout = ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet);
+                ContentStreamLayout layout = ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet, keyColumns);
                 if (layout == null || layout.Pairs == null)
                 {
                     continue;
@@ -200,7 +201,8 @@ namespace DiffXL.LOGIC.Diff
 
             if (item.Kind == DiffKind.TableRowDelete
                 || item.Kind == DiffKind.TableRowInsert
-                || item.Kind == DiffKind.TableCellChange)
+                || item.Kind == DiffKind.TableCellChange
+                || item.Kind == DiffKind.TableRowMove)
             {
                 int firstHeader = -1;
                 for (int i = 0; i < pairs.Count; i++)

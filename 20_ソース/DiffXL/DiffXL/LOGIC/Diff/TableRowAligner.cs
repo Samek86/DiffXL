@@ -89,6 +89,306 @@ namespace DiffXL.LOGIC.Diff
         }
 
         /// <summary>
+        /// キー列で行を対応付け、残りは従来の AlignRows でアラインする。
+        /// keyColumns が null または空なら AlignRows の結果をそのまま返す。
+        /// キーは keyColumns 位置のセル Text をタブ結合したもの（欠落セルは空文字）。
+        /// キーがすべて空の行はキー一致しない。同一キーは出現順（キーごとのキュー）で対応する。
+        /// </summary>
+        /// <param name="leftRows">左テーブルの行一覧</param>
+        /// <param name="rightRows">右テーブルの行一覧</param>
+        /// <param name="keyColumns">行内 0 始まりのキー列。null/空ならキー対応しない</param>
+        /// <returns>左行順にマージした AlignStep 列。各左右インデックスはちょうど 1 回ずつ現れる</returns>
+        public static IList<AlignStep> AlignRowsByKey(
+            IList<IList<CellContent>> leftRows,
+            IList<IList<CellContent>> rightRows,
+            IList<int> keyColumns)
+        {
+            if (keyColumns == null || keyColumns.Count == 0)
+            {
+                return AlignRows(leftRows, rightRows);
+            }
+
+            IList<IList<CellContent>> left = leftRows ?? Array.Empty<IList<CellContent>>();
+            IList<IList<CellContent>> right = rightRows ?? Array.Empty<IList<CellContent>>();
+            int n = left.Count;
+            int m = right.Count;
+
+            var keyRightOfLeft = new int[n];
+            var keyLeftOfRight = new int[m];
+            for (int i = 0; i < n; i++)
+            {
+                keyRightOfLeft[i] = -1;
+            }
+
+            for (int j = 0; j < m; j++)
+            {
+                keyLeftOfRight[j] = -1;
+            }
+
+            // 右行をキーごとの出現順キューへ（空キーは入れない）
+            var rightQueues = new Dictionary<string, Queue<int>>(StringComparer.Ordinal);
+            for (int j = 0; j < m; j++)
+            {
+                string key = MakeKeyColumnKey(right[j], keyColumns);
+                if (IsEmptyKey(key))
+                {
+                    continue;
+                }
+
+                Queue<int> q;
+                if (!rightQueues.TryGetValue(key, out q))
+                {
+                    q = new Queue<int>();
+                    rightQueues[key] = q;
+                }
+
+                q.Enqueue(j);
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                string key = MakeKeyColumnKey(left[i], keyColumns);
+                if (IsEmptyKey(key))
+                {
+                    continue;
+                }
+
+                Queue<int> q;
+                if (rightQueues.TryGetValue(key, out q) && q.Count > 0)
+                {
+                    int r = q.Dequeue();
+                    keyRightOfLeft[i] = r;
+                    keyLeftOfRight[r] = i;
+                }
+            }
+
+            var unmatchedLeftRows = new List<IList<CellContent>>();
+            var unmatchedLeftMap = new List<int>();
+            for (int i = 0; i < n; i++)
+            {
+                if (keyRightOfLeft[i] < 0)
+                {
+                    unmatchedLeftRows.Add(left[i]);
+                    unmatchedLeftMap.Add(i);
+                }
+            }
+
+            var unmatchedRightRows = new List<IList<CellContent>>();
+            var unmatchedRightMap = new List<int>();
+            for (int j = 0; j < m; j++)
+            {
+                if (keyLeftOfRight[j] < 0)
+                {
+                    unmatchedRightRows.Add(right[j]);
+                    unmatchedRightMap.Add(j);
+                }
+            }
+
+            IList<AlignStep> residualRaw = AlignRows(unmatchedLeftRows, unmatchedRightRows);
+            var residual = new List<AlignStep>(residualRaw != null ? residualRaw.Count : 0);
+            if (residualRaw != null)
+            {
+                for (int k = 0; k < residualRaw.Count; k++)
+                {
+                    AlignStep s = residualRaw[k];
+                    if (s == null)
+                    {
+                        continue;
+                    }
+
+                    residual.Add(new AlignStep
+                    {
+                        Op = s.Op,
+                        LeftIndex = s.LeftIndex >= 0 ? unmatchedLeftMap[s.LeftIndex] : -1,
+                        RightIndex = s.RightIndex >= 0 ? unmatchedRightMap[s.RightIndex] : -1,
+                        IsMoved = false
+                    });
+                }
+            }
+
+            var rightMatched = new bool[m];
+            for (int i = 0; i < n; i++)
+            {
+                if (keyRightOfLeft[i] >= 0)
+                {
+                    rightMatched[keyRightOfLeft[i]] = true;
+                }
+            }
+
+            for (int k = 0; k < residual.Count; k++)
+            {
+                AlignStep s = residual[k];
+                if (s.Op == AlignOp.Match && s.RightIndex >= 0 && s.RightIndex < m)
+                {
+                    rightMatched[s.RightIndex] = true;
+                }
+            }
+
+            // マージ順（表示は左行順）:
+            // 左行を 0..n-1 で歩く。
+            // - キー一致行: Match(left, 対応右)。IsMoved = (右 index != 左 index)。
+            //   移動した右行は左の相手位置に出す（高さ同期のため各行は 1 回だけ）。
+            // - 残余 DP で Match / SkipLeft になった左行: 残余ステップをそのまま出す（IsMoved は false）。
+            // - 左行を出す直前に、まだ出していない SkipRight を次の規則で挿入する:
+            //   1) 残余 DP がその左行より前に置いた SkipRight（残余順）
+            //   2) この左が消費する右 index r より小さい右 index の SkipRight（右 index 順）
+            // 左を歩き終えたら、残った SkipRight を残余順、続いて右 index 順で出す。
+            var rightEmitted = new bool[m];
+            var merged = new List<AlignStep>(n + m);
+            int rp = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int consumeR = -1;
+                AlignStep residualStep = null;
+                if (keyRightOfLeft[i] >= 0)
+                {
+                    consumeR = keyRightOfLeft[i];
+                }
+                else
+                {
+                    while (rp < residual.Count && residual[rp].Op == AlignOp.SkipRight)
+                    {
+                        AlignStep sr = residual[rp];
+                        rp++;
+                        if (sr.RightIndex >= 0 && sr.RightIndex < m && !rightEmitted[sr.RightIndex])
+                        {
+                            merged.Add(sr);
+                            rightEmitted[sr.RightIndex] = true;
+                        }
+                    }
+
+                    if (rp < residual.Count)
+                    {
+                        residualStep = residual[rp];
+                        rp++;
+                        if (residualStep.Op == AlignOp.Match)
+                        {
+                            consumeR = residualStep.RightIndex;
+                        }
+                    }
+                }
+
+                if (consumeR >= 0)
+                {
+                    for (int j = 0; j < consumeR && j < m; j++)
+                    {
+                        if (!rightMatched[j] && !rightEmitted[j])
+                        {
+                            merged.Add(new AlignStep
+                            {
+                                Op = AlignOp.SkipRight,
+                                LeftIndex = -1,
+                                RightIndex = j,
+                                IsMoved = false
+                            });
+                            rightEmitted[j] = true;
+                        }
+                    }
+                }
+
+                if (keyRightOfLeft[i] >= 0)
+                {
+                    merged.Add(new AlignStep
+                    {
+                        Op = AlignOp.Match,
+                        LeftIndex = i,
+                        RightIndex = consumeR,
+                        IsMoved = consumeR != i
+                    });
+                }
+                else if (residualStep != null)
+                {
+                    merged.Add(residualStep);
+                }
+                else
+                {
+                    merged.Add(new AlignStep
+                    {
+                        Op = AlignOp.SkipLeft,
+                        LeftIndex = i,
+                        RightIndex = -1,
+                        IsMoved = false
+                    });
+                }
+            }
+
+            while (rp < residual.Count)
+            {
+                AlignStep s = residual[rp];
+                rp++;
+                if (s.Op == AlignOp.SkipRight
+                    && s.RightIndex >= 0
+                    && s.RightIndex < m
+                    && !rightEmitted[s.RightIndex])
+                {
+                    merged.Add(s);
+                    rightEmitted[s.RightIndex] = true;
+                }
+            }
+
+            for (int j = 0; j < m; j++)
+            {
+                if (!rightMatched[j] && !rightEmitted[j])
+                {
+                    merged.Add(new AlignStep
+                    {
+                        Op = AlignOp.SkipRight,
+                        LeftIndex = -1,
+                        RightIndex = j,
+                        IsMoved = false
+                    });
+                    rightEmitted[j] = true;
+                }
+            }
+
+            return merged;
+        }
+
+        /// <summary>
+        /// キー列位置のセル Text をタブ結合する（欠落セルは空文字）。
+        /// </summary>
+        private static string MakeKeyColumnKey(IList<CellContent> row, IList<int> keyColumns)
+        {
+            var sb = new StringBuilder();
+            for (int k = 0; k < keyColumns.Count; k++)
+            {
+                if (k > 0)
+                {
+                    sb.Append('\t');
+                }
+
+                int col = keyColumns[k];
+                if (row != null && col >= 0 && col < row.Count)
+                {
+                    sb.Append(GetText(row[col]));
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// キーがすべて空（空文字またはタブのみ）なら true。
+        /// </summary>
+        private static bool IsEmptyKey(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < key.Length; i++)
+            {
+                if (key[i] != '\t')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// 2 テーブルのソフト類似度（0..1）。
         /// 行 LCS（AlignRows）で Match した行数 / max(左行数, 右行数)。
         /// 完全一致 Jaccard が低くても、行 ID が揃いセル一部だけ違う表を対応付けられる。

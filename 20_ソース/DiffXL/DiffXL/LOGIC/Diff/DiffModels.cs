@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace DiffXL.LOGIC.Diff
 {
@@ -34,6 +35,9 @@ namespace DiffXL.LOGIC.Diff
 
         /// <summary>テーブル内セルの内容変更。</summary>
         TableCellChange,
+
+        /// <summary>キー一致で対応したテーブル行の移動。</summary>
+        TableRowMove,
 
         /// <summary>図形内容差分。</summary>
         Shape,
@@ -295,6 +299,42 @@ namespace DiffXL.LOGIC.Diff
         /// LazySheets 時に先に比較するペア。null なら対応の先頭。
         /// </summary>
         public SheetPair FocusPair { get; set; }
+
+        /// <summary>
+        /// テーブル行対応に使うキー列（行内 0 始まり）。null または空なら従来の順序保存アラインのみ。
+        /// </summary>
+        public List<int> KeyColumns { get; set; }
+
+        /// <summary>
+        /// 比較中断トークン。既定は None（中断しない）。
+        /// </summary>
+        public CancellationToken CancellationToken { get; set; }
+
+        /// <summary>
+        /// 比較ルール（空白無視など）。後続チャンクで消費する。未設定可。
+        /// </summary>
+        public CompareRules Rules { get; set; }
+    }
+
+    /// <summary>
+    /// 比較ルール。既定はすべてオフ／0（後続チャンクで適用。ここではモデルのみ）。
+    /// </summary>
+    public sealed class CompareRules
+    {
+        /// <summary>空白を無視して比較する。</summary>
+        public bool IgnoreWhitespace { get; set; }
+
+        /// <summary>大文字小文字を無視して比較する。</summary>
+        public bool IgnoreCase { get; set; }
+
+        /// <summary>数値の絶対許容差。0 なら無効。</summary>
+        public double NumericToleranceAbsolute { get; set; }
+
+        /// <summary>数値の相対許容差（パーセント）。0 なら無効。</summary>
+        public double NumericTolerancePercent { get; set; }
+
+        /// <summary>空欄と 0 を同一視する。</summary>
+        public bool EmptyEqualsZero { get; set; }
     }
 
     /// <summary>
