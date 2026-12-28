@@ -167,6 +167,11 @@ namespace DiffXL.VIEW.Controls
         public event Action<StreamKindFilter> KindFilterChanged;
 
         /// <summary>
+        /// シート内容を読み込み直した（差分一覧の再構築用）。
+        /// </summary>
+        public event Action ContentLoaded;
+
+        /// <summary>
         /// 次の差分の対象種別。Realize / 高さマップは変えない。
         /// </summary>
         public StreamKindFilter KindFilter
@@ -516,6 +521,11 @@ namespace DiffXL.VIEW.Controls
                 diffCount);
 
             RebuildStream();
+            Action loaded = ContentLoaded;
+            if (loaded != null)
+            {
+                loaded();
+            }
         }
 
         /// <summary>

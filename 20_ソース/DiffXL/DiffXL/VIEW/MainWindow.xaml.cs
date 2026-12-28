@@ -201,11 +201,13 @@ namespace DiffXL
             if (LeftPane.ContentHostControl != null)
             {
                 LeftPane.ContentHostControl.KindFilterChanged += OnContentKindFilterChanged;
+                LeftPane.ContentHostControl.ContentLoaded += RefreshDiffList;
             }
 
             if (RightPane.ContentHostControl != null)
             {
                 RightPane.ContentHostControl.KindFilterChanged += OnContentKindFilterChanged;
+                RightPane.ContentHostControl.ContentLoaded += RefreshDiffList;
             }
 
             Startup.StartCompareRequested += OnStartCompareRequested;
