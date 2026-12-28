@@ -27,6 +27,7 @@ class Program
         fail += Scenario11KeyAlignmentDuplicatesInsertEmpty();
         fail += Scenario12EmptyKeyColumnsEqualsAlignRows();
         fail += Scenario13PrecancelledCompareThrows();
+        fail += Scenario14CompareRulesNormalization();
 
         if (fail > 0)
         {
@@ -758,6 +759,101 @@ class Program
             Console.WriteLine("FAIL scenario13 unexpected " + ex.GetType().FullName + ": " + ex.Message);
             return 1;
         }
+    }
+
+    /// <summary>
+    /// 比較ルールの正規化・等価判定（空白/大小/数値許容差/空欄=0）と AlignRows への適用。
+    /// </summary>
+    static int Scenario14CompareRulesNormalization()
+    {
+        int fail = 0;
+        var allOff = new CompareRules();
+        var whitespace = new CompareRules { IgnoreWhitespace = true };
+        var ignoreCase = new CompareRules { IgnoreCase = true };
+        var absolute = new CompareRules { NumericToleranceAbsolute = 0.1 };
+        var percent = new CompareRules { NumericTolerancePercent = 1.0 };
+        var emptyZero = new CompareRules { EmptyEqualsZero = true };
+
+        // 既定は従来どおり完全一致
+        fail += ExpectBool("scenario14 default null", CellTextComparer.AreEqual("1.0", "1", null), false);
+        fail += ExpectBool("scenario14 default off", CellTextComparer.AreEqual("1.0", "1", allOff), false);
+        fail += ExpectBool("scenario14 default null text", CellTextComparer.AreEqual(null, "", null), true);
+
+        // 空白/大小
+        fail += ExpectBool("scenario14 whitespace", CellTextComparer.AreEqual(" a  b\t", "a b", whitespace), true);
+        fail += ExpectBool("scenario14 whitespace off", CellTextComparer.AreEqual(" a  b\t", "a b", allOff), false);
+        fail += ExpectBool("scenario14 case", CellTextComparer.AreEqual("AbC", "aBc", ignoreCase), true);
+        fail += ExpectBool("scenario14 case off", CellTextComparer.AreEqual("AbC", "aBc", allOff), false);
+
+        // 数値許容差
+        fail += ExpectBool("scenario14 abs hit", CellTextComparer.AreEqual("1.0", "1.05", absolute), true);
+        fail += ExpectBool("scenario14 abs miss", CellTextComparer.AreEqual("1.0", "1.2", absolute), false);
+        fail += ExpectBool("scenario14 percent hit", CellTextComparer.AreEqual("100", "101", percent), true);
+        fail += ExpectBool("scenario14 percent miss", CellTextComparer.AreEqual("100", "102", percent), false);
+        fail += ExpectBool("scenario14 tolerance zero keeps text", CellTextComparer.AreEqual("1.0", "1", emptyZero), false);
+        fail += ExpectBool("scenario14 non numeric", CellTextComparer.AreEqual("abc", "abd", absolute), false);
+
+        // 空欄 = 0
+        fail += ExpectBool("scenario14 empty zero", CellTextComparer.AreEqual("", "0", emptyZero), true);
+        fail += ExpectBool("scenario14 zero empty decimal", CellTextComparer.AreEqual("0.0", "", emptyZero), true);
+        fail += ExpectBool("scenario14 negative zero", CellTextComparer.AreEqual("-0", "", emptyZero), true);
+        fail += ExpectBool("scenario14 empty one", CellTextComparer.AreEqual("", "1", emptyZero), false);
+        fail += ExpectBool("scenario14 zero not negative zero", CellTextComparer.AreEqual("0", "-0", emptyZero), false);
+        fail += ExpectBool("scenario14 empty zero off", CellTextComparer.AreEqual("", "0", allOff), false);
+
+        // Normalize / IsDefault
+        fail += ExpectBool("scenario14 normalize null", CellTextComparer.Normalize(null, null) == "", true);
+        fail += ExpectBool("scenario14 normalize identity", CellTextComparer.Normalize(" A ", null) == " A ", true);
+        fail += ExpectBool("scenario14 normalize whitespace", CellTextComparer.Normalize("  A \t B ", whitespace) == "A B", true);
+        fail += ExpectBool("scenario14 isdefault null", CellTextComparer.IsDefault(null), true);
+        fail += ExpectBool("scenario14 isdefault off", CellTextComparer.IsDefault(allOff), true);
+        fail += ExpectBool("scenario14 isdefault on", CellTextComparer.IsDefault(whitespace), false);
+
+        // AlignRows: 空白差だけの行が Match する
+        IList<IList<CellContent>> left = new List<IList<CellContent>>
+        {
+            Row2(1, "A", "x"),
+            Row2(2, "B", "y")
+        };
+        IList<IList<CellContent>> right = new List<IList<CellContent>>
+        {
+            Row2(1, " A ", "x "),
+            Row2(2, "B", " y")
+        };
+        IList<AlignStep> steps = TableRowAligner.AlignRows(left, right, whitespace);
+        AlignStep[] expected =
+        {
+            Step(AlignOp.Match, 0, 0),
+            Step(AlignOp.Match, 1, 1)
+        };
+        fail += ExpectSteps("scenario14 whitespace AlignRows", steps, expected);
+
+        IList<AlignStep> defaultSteps = TableRowAligner.AlignRows(left, right);
+        if (defaultSteps != null && defaultSteps.Count == 2
+            && defaultSteps[0] != null && defaultSteps[0].Op == AlignOp.Match
+            && defaultSteps[1] != null && defaultSteps[1].Op == AlignOp.Match)
+        {
+            Console.WriteLine("FAIL scenario14 default AlignRows should not match whitespace variants");
+            fail++;
+        }
+
+        if (fail == 0)
+        {
+            Console.WriteLine("OK scenario14 compare-rules-normalization");
+        }
+
+        return fail;
+    }
+
+    static int ExpectBool(string name, bool actual, bool expected)
+    {
+        if (actual == expected)
+        {
+            return 0;
+        }
+
+        Console.WriteLine("FAIL " + name + " expected=" + expected + " actual=" + actual);
+        return 1;
     }
 
     static int CompareBandToFull(

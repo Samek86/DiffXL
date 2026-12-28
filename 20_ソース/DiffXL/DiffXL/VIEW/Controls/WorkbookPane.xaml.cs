@@ -73,6 +73,9 @@ namespace DiffXL.VIEW.Controls
         /// <summary>テーブル行キー列（ContentHost へ転送。Load 前に設定する）。</summary>
         private IList<int> _keyColumns;
 
+        /// <summary>セルテキスト比較ルール（ContentHost へ転送）。</summary>
+        private CompareRules _rules;
+
         /// <summary>
         /// ホイール等でスクロール操作が成功した直後（互換イベント・内容ビューでは未使用）。
         /// 引数: 自身, row, col, horizontal。
@@ -316,6 +319,23 @@ namespace DiffXL.VIEW.Controls
                 if (ContentHost != null)
                 {
                     ContentHost.KeyColumns = value;
+                }
+            }
+        }
+
+        /// <summary>
+        /// セルテキスト比較ルール。ContentHost.Rules へ転送する。
+        /// LoadWorkbookContent / ShowSheet の前に設定する。
+        /// </summary>
+        public CompareRules Rules
+        {
+            get { return ContentHost != null ? ContentHost.Rules : _rules; }
+            set
+            {
+                _rules = value;
+                if (ContentHost != null)
+                {
+                    ContentHost.Rules = value;
                 }
             }
         }
@@ -730,6 +750,7 @@ namespace DiffXL.VIEW.Controls
             if (ContentHost != null)
             {
                 ContentHost.KeyColumns = _keyColumns;
+                ContentHost.Rules = _rules;
                 ContentHost.Load(sheet, sheetDiffs, _isLeft, partner);
             }
         }

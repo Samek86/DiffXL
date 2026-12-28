@@ -157,6 +157,11 @@ namespace DiffXL.VIEW.Controls
         }
 
         /// <summary>
+        /// セルテキスト比較ルール。null なら完全一致。
+        /// </summary>
+        public CompareRules Rules { get; set; }
+
+        /// <summary>
         /// 種類フィルタが変わった（左右同期用）。
         /// </summary>
         public event Action<StreamKindFilter> KindFilterChanged;
@@ -480,7 +485,7 @@ namespace DiffXL.VIEW.Controls
             SheetContent leftSheet = isLeft ? sheet : partnerSheet;
             SheetContent rightSheet = isLeft ? partnerSheet : sheet;
 
-            AttachLayout(ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet, KeyColumns));
+            AttachLayout(ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet, KeyColumns, Rules));
             _pairs = _layout != null ? _layout.Pairs : new List<ContentStreamPair>();
 
             string side = isLeft ? "左" : "右";

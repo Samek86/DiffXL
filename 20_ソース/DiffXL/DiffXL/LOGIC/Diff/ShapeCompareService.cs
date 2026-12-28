@@ -28,11 +28,13 @@ namespace DiffXL.LOGIC.Diff
         /// <param name="leftShapes">左シートの図形（出現順）</param>
         /// <param name="rightShapes">右シートの図形（出現順）</param>
         /// <param name="pair">シート対応</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         /// <returns>差分一覧（空でも null ではない）</returns>
         public static IList<DiffItem> Compare(
             IList<ShapeContent> leftShapes,
             IList<ShapeContent> rightShapes,
-            SheetPair pair)
+            SheetPair pair,
+            CompareRules rules = null)
         {
             var items = new List<DiffItem>();
 
@@ -45,7 +47,7 @@ namespace DiffXL.LOGIC.Diff
             IList<AlignStep> steps = SequenceAligner.Align(
                 left.Count,
                 right.Count,
-                (i, j) => ShapeSimilarity(left[i], right[j]),
+                (i, j) => ShapeSimilarity(left[i], right[j], rules),
                 MatchThreshold,
                 SkipCost);
 
@@ -55,7 +57,7 @@ namespace DiffXL.LOGIC.Diff
                 {
                     ShapeContent ls = left[step.LeftIndex];
                     ShapeContent rs = right[step.RightIndex];
-                    if (IsSameContent(ls, rs))
+                    if (IsSameContent(ls, rs, rules))
                     {
                         continue;
                     }
@@ -80,7 +82,10 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// 2 図形の類似度（0..1）。アンカー位置は使わない。
         /// </summary>
-        private static double ShapeSimilarity(ShapeContent left, ShapeContent right)
+        private static double ShapeSimilarity(
+            ShapeContent left,
+            ShapeContent right,
+            CompareRules rules)
         {
             if (left == null || right == null)
             {
@@ -106,7 +111,7 @@ namespace DiffXL.LOGIC.Diff
 
             if (hasTextL && hasTextR)
             {
-                bool textSame = string.Equals(lt, rt, StringComparison.Ordinal);
+                bool textSame = CellTextComparer.AreEqual(lt, rt, rules);
                 if (textSame && kindSame)
                 {
                     return 1.0;
@@ -119,7 +124,7 @@ namespace DiffXL.LOGIC.Diff
                 }
 
                 // 種別一致なら内容差があっても Match し、Shape Diff に落とす
-                double textSim = TextSimilarity(lt, rt);
+                double textSim = TextSimilarity(lt, rt, rules);
                 if (kindSame)
                 {
                     return 0.8 + 0.2 * textSim;
@@ -128,9 +133,15 @@ namespace DiffXL.LOGIC.Diff
                 return 0.35 * textSim;
             }
 
-            // 片方だけテキスト → ほぼ別物（系列スキップを優先）
+            // 片方だけテキスト → ほぼ別物（系列スキップを優先）。
+            // ただし比較ルール上テキストが等しいなら同一内容として扱う。
             if (hasTextL != hasTextR)
             {
+                if (CellTextComparer.AreEqual(lt, rt, rules))
+                {
+                    return kindSame ? 1.0 : 0.9;
+                }
+
                 return kindSame ? 0.4 : 0.1;
             }
 
@@ -146,19 +157,21 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// 簡易テキスト類似度（一致 1、包含 0.6、それ以外は文字一致率）。
         /// </summary>
-        private static double TextSimilarity(string a, string b)
+        private static double TextSimilarity(string a, string b, CompareRules rules)
         {
-            if (string.IsNullOrEmpty(a) && string.IsNullOrEmpty(b))
+            a = CellTextComparer.Normalize(a, rules);
+            b = CellTextComparer.Normalize(b, rules);
+            if (a.Length == 0 && b.Length == 0)
             {
                 return 1.0;
             }
 
-            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b))
+            if (a.Length == 0 || b.Length == 0)
             {
                 return 0.0;
             }
 
-            if (string.Equals(a, b, StringComparison.Ordinal))
+            if (CellTextComparer.AreEqual(a, b, rules))
             {
                 return 1.0;
             }
@@ -193,7 +206,10 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// 内容が同一とみなせるか（ハッシュまたは Text+Kind）。
         /// </summary>
-        private static bool IsSameContent(ShapeContent left, ShapeContent right)
+        private static bool IsSameContent(
+            ShapeContent left,
+            ShapeContent right,
+            CompareRules rules)
         {
             if (left == null || right == null)
             {
@@ -211,10 +227,10 @@ namespace DiffXL.LOGIC.Diff
                 left.Kind ?? string.Empty,
                 right.Kind ?? string.Empty,
                 StringComparison.OrdinalIgnoreCase);
-            bool textSame = string.Equals(
+            bool textSame = CellTextComparer.AreEqual(
                 left.Text ?? string.Empty,
                 right.Text ?? string.Empty,
-                StringComparison.Ordinal);
+                rules);
 
             return kindSame && textSame
                 && !string.IsNullOrEmpty(left.Text);

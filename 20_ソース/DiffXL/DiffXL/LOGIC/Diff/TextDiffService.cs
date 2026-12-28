@@ -80,7 +80,7 @@ namespace DiffXL.LOGIC.Diff
                 rightMap.TryGetValue(address, out CellValue r);
                 string lt = l != null ? (l.Text ?? string.Empty) : string.Empty;
                 string rt = r != null ? (r.Text ?? string.Empty) : string.Empty;
-                if (string.Equals(lt, rt, StringComparison.Ordinal))
+                if (CellTextComparer.AreEqual(lt, rt, opt != null ? opt.Rules : null))
                 {
                     continue;
                 }

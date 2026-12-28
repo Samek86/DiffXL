@@ -26,10 +26,12 @@ namespace DiffXL.LOGIC.Diff
         /// </summary>
         /// <param name="leftRows">左テーブルの行一覧</param>
         /// <param name="rightRows">右テーブルの行一覧</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         /// <returns>先頭から末尾への AlignStep 列</returns>
         public static IList<AlignStep> AlignRows(
             IList<IList<CellContent>> leftRows,
-            IList<IList<CellContent>> rightRows)
+            IList<IList<CellContent>> rightRows,
+            CompareRules rules = null)
         {
             IList<IList<CellContent>> left = leftRows ?? Array.Empty<IList<CellContent>>();
             IList<IList<CellContent>> right = rightRows ?? Array.Empty<IList<CellContent>>();
@@ -41,13 +43,13 @@ namespace DiffXL.LOGIC.Diff
             var leftKeys = new string[n];
             for (int i = 0; i < n; i++)
             {
-                leftKeys[i] = MakeRowKey(left[i]);
+                leftKeys[i] = MakeRowKey(left[i], rules);
             }
 
             var rightKeys = new string[m];
             for (int j = 0; j < m; j++)
             {
-                rightKeys[j] = MakeRowKey(right[j]);
+                rightKeys[j] = MakeRowKey(right[j], rules);
             }
 
             // 同数かつ全行キー一致なら DP 不要（長大・ほぼ同一表の高速パス）
@@ -83,7 +85,7 @@ namespace DiffXL.LOGIC.Diff
             return SequenceAligner.Align(
                 n,
                 m,
-                (i, j) => RowSimilarity(left[i], right[j], leftKeys[i], rightKeys[j]),
+                (i, j) => RowSimilarity(left[i], right[j], leftKeys[i], rightKeys[j], rules),
                 MatchThreshold,
                 SkipCost);
         }
@@ -97,15 +99,17 @@ namespace DiffXL.LOGIC.Diff
         /// <param name="leftRows">左テーブルの行一覧</param>
         /// <param name="rightRows">右テーブルの行一覧</param>
         /// <param name="keyColumns">行内 0 始まりのキー列。null/空ならキー対応しない</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         /// <returns>左行順にマージした AlignStep 列。各左右インデックスはちょうど 1 回ずつ現れる</returns>
         public static IList<AlignStep> AlignRowsByKey(
             IList<IList<CellContent>> leftRows,
             IList<IList<CellContent>> rightRows,
-            IList<int> keyColumns)
+            IList<int> keyColumns,
+            CompareRules rules = null)
         {
             if (keyColumns == null || keyColumns.Count == 0)
             {
-                return AlignRows(leftRows, rightRows);
+                return AlignRows(leftRows, rightRows, rules);
             }
 
             IList<IList<CellContent>> left = leftRows ?? Array.Empty<IList<CellContent>>();
@@ -129,7 +133,7 @@ namespace DiffXL.LOGIC.Diff
             var rightQueues = new Dictionary<string, Queue<int>>(StringComparer.Ordinal);
             for (int j = 0; j < m; j++)
             {
-                string key = MakeKeyColumnKey(right[j], keyColumns);
+                string key = MakeKeyColumnKey(right[j], keyColumns, rules);
                 if (IsEmptyKey(key))
                 {
                     continue;
@@ -147,7 +151,7 @@ namespace DiffXL.LOGIC.Diff
 
             for (int i = 0; i < n; i++)
             {
-                string key = MakeKeyColumnKey(left[i], keyColumns);
+                string key = MakeKeyColumnKey(left[i], keyColumns, rules);
                 if (IsEmptyKey(key))
                 {
                     continue;
@@ -184,7 +188,7 @@ namespace DiffXL.LOGIC.Diff
                 }
             }
 
-            IList<AlignStep> residualRaw = AlignRows(unmatchedLeftRows, unmatchedRightRows);
+            IList<AlignStep> residualRaw = AlignRows(unmatchedLeftRows, unmatchedRightRows, rules);
             var residual = new List<AlignStep>(residualRaw != null ? residualRaw.Count : 0);
             if (residualRaw != null)
             {
@@ -345,9 +349,12 @@ namespace DiffXL.LOGIC.Diff
         }
 
         /// <summary>
-        /// キー列位置のセル Text をタブ結合する（欠落セルは空文字）。
+        /// キー列位置のセル Text を正規化してタブ結合する（欠落セルは空文字）。
         /// </summary>
-        private static string MakeKeyColumnKey(IList<CellContent> row, IList<int> keyColumns)
+        private static string MakeKeyColumnKey(
+            IList<CellContent> row,
+            IList<int> keyColumns,
+            CompareRules rules)
         {
             var sb = new StringBuilder();
             for (int k = 0; k < keyColumns.Count; k++)
@@ -360,7 +367,7 @@ namespace DiffXL.LOGIC.Diff
                 int col = keyColumns[k];
                 if (row != null && col >= 0 && col < row.Count)
                 {
-                    sb.Append(GetText(row[col]));
+                    sb.Append(CellTextComparer.Normalize(GetText(row[col]), rules));
                 }
             }
 
@@ -393,7 +400,14 @@ namespace DiffXL.LOGIC.Diff
         /// 行 LCS（AlignRows）で Match した行数 / max(左行数, 右行数)。
         /// 完全一致 Jaccard が低くても、行 ID が揃いセル一部だけ違う表を対応付けられる。
         /// </summary>
-        public static double SoftTableSimilarity(TableBlock left, TableBlock right)
+        /// <param name="left">左テーブル</param>
+        /// <param name="right">右テーブル</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
+        /// <returns>0..1 の類似度</returns>
+        public static double SoftTableSimilarity(
+            TableBlock left,
+            TableBlock right,
+            CompareRules rules = null)
         {
             IList<IList<CellContent>> leftRows =
                 left != null && left.Rows != null ? left.Rows : Array.Empty<IList<CellContent>>();
@@ -410,7 +424,7 @@ namespace DiffXL.LOGIC.Diff
                 return 0.0;
             }
 
-            IList<AlignStep> steps = AlignRows(leftRows, rightRows);
+            IList<AlignStep> steps = AlignRows(leftRows, rightRows, rules);
             int match = 0;
             for (int i = 0; i < steps.Count; i++)
             {
@@ -425,9 +439,9 @@ namespace DiffXL.LOGIC.Diff
         }
 
         /// <summary>
-        /// 行キー = 各セル Text をタブで結合（null は空文字）。背景は含めない。
+        /// 行キー = 各セル Text を正規化してタブで結合（null は空文字）。背景は含めない。
         /// </summary>
-        internal static string MakeRowKey(IList<CellContent> row)
+        internal static string MakeRowKey(IList<CellContent> row, CompareRules rules = null)
         {
             if (row == null || row.Count == 0)
             {
@@ -443,7 +457,9 @@ namespace DiffXL.LOGIC.Diff
                 }
 
                 CellContent cell = row[c];
-                sb.Append(cell != null && cell.Text != null ? cell.Text : string.Empty);
+                sb.Append(CellTextComparer.Normalize(
+                    cell != null && cell.Text != null ? cell.Text : string.Empty,
+                    rules));
             }
 
             return sb.ToString();
@@ -458,7 +474,8 @@ namespace DiffXL.LOGIC.Diff
             IList<CellContent> leftRow,
             IList<CellContent> rightRow,
             string leftKey,
-            string rightKey)
+            string rightKey,
+            CompareRules rules)
         {
             if (string.Equals(leftKey, rightKey, StringComparison.Ordinal))
             {
@@ -487,7 +504,7 @@ namespace DiffXL.LOGIC.Diff
                 }
 
                 compared++;
-                if (!le && !re && string.Equals(lt, rt, StringComparison.Ordinal))
+                if (CellTextComparer.AreEqual(lt, rt, rules))
                 {
                     equal++;
                 }

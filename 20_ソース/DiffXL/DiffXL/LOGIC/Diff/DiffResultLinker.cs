@@ -39,7 +39,11 @@ namespace DiffXL.LOGIC.Diff
         /// </summary>
         /// <param name="result">比較結果（null 可）</param>
         /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
-        public static void AttachExpandedLayouts(DiffResult result, IList<int> keyColumns = null)
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
+        public static void AttachExpandedLayouts(
+            DiffResult result,
+            IList<int> keyColumns = null,
+            CompareRules rules = null)
         {
             if (result == null || result.Items == null
                 || result.SheetPairs == null
@@ -59,7 +63,8 @@ namespace DiffXL.LOGIC.Diff
 
                 SheetContent leftSheet = FindSheet(result.LeftContent, pair.LeftSheet);
                 SheetContent rightSheet = FindSheet(result.RightContent, pair.RightSheet);
-                ContentStreamLayout layout = ContentStreamBuilder.GetOrBuildLayout(leftSheet, rightSheet, keyColumns);
+                ContentStreamLayout layout = ContentStreamBuilder.GetOrBuildLayout(
+                    leftSheet, rightSheet, keyColumns, rules);
                 if (layout == null || layout.Pairs == null)
                 {
                     continue;

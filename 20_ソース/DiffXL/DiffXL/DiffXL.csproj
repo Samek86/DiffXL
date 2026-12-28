@@ -141,6 +141,7 @@
     <Compile Include="LOGIC\CompareSession.cs" />
     <Compile Include="LOGIC\Diff\AnchorRect.cs" />
     <Compile Include="LOGIC\Diff\CellBagComparer.cs" />
+    <Compile Include="LOGIC\Diff\CellTextComparer.cs" />
     <Compile Include="LOGIC\Diff\ContentModels.cs" />
     <Compile Include="LOGIC\Diff\ContentStreamBuilder.cs" />
     <Compile Include="LOGIC\Diff\ContentScrollMap.cs" />
@@ -202,6 +203,10 @@
       <DependentUpon>StartupPanel.xaml</DependentUpon>
     </Compile>
     <Compile Include="VIEW\MainWindow.xaml.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="VIEW\MainWindow.AutoTest.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>

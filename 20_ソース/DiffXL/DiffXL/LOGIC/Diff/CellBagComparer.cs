@@ -24,11 +24,13 @@ namespace DiffXL.LOGIC.Diff
         /// <param name="left">左シートのセル（テーブル外など）</param>
         /// <param name="right">右シートのセル</param>
         /// <param name="pair">シート対応（メタ用）</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         /// <returns>差分一覧（完全一致ペアは含めない）</returns>
         public static IList<DiffItem> Compare(
             IEnumerable<CellContent> left,
             IEnumerable<CellContent> right,
-            SheetPair pair)
+            SheetPair pair,
+            CompareRules rules = null)
         {
             var items = new List<DiffItem>();
             string sheetL = pair != null ? pair.LeftSheet : null;
@@ -39,8 +41,8 @@ namespace DiffXL.LOGIC.Diff
             List<CellContent> rightCells = Materialize(right);
 
             // 完全キー多重集合: キューで消費（Address は先頭代表）
-            var leftByFullKey = GroupByKey(leftCells, MakeFullKey);
-            var rightByFullKey = GroupByKey(rightCells, MakeFullKey);
+            var leftByFullKey = GroupByKey(leftCells, c => MakeFullKey(c, rules));
+            var rightByFullKey = GroupByKey(rightCells, c => MakeFullKey(c, rules));
 
             // 1) 完全一致（Text+Bg）を個数分消費 → Diff なし
             foreach (string key in leftByFullKey.Keys.ToList())
@@ -63,15 +65,21 @@ namespace DiffXL.LOGIC.Diff
             // 残りを Text でグルーピングし、同 Text 同士を Background 差分に寄せる
             List<CellContent> leftRemain = FlattenQueues(leftByFullKey);
             List<CellContent> rightRemain = FlattenQueues(rightByFullKey);
-
-            var leftByText = GroupByKey(leftRemain, c => c.Text ?? string.Empty);
-            var rightByText = GroupByKey(rightRemain, c => c.Text ?? string.Empty);
+            var leftByText = GroupByKey(
+                leftRemain,
+                c => CellTextComparer.Normalize(c.Text, rules));
+            var rightByText = GroupByKey(
+                rightRemain,
+                c => CellTextComparer.Normalize(c.Text, rules));
 
             var allTexts = new HashSet<string>(leftByText.Keys, StringComparer.Ordinal);
             foreach (string t in rightByText.Keys)
             {
                 allTexts.Add(t);
             }
+            bool pairwise = RequiresPairwise(rules);
+            var leftUnmatched = pairwise ? new List<CellContent>() : null;
+            var rightUnmatched = pairwise ? new List<CellContent>() : null;
 
             foreach (string text in allTexts.OrderBy(t => t, StringComparer.Ordinal))
             {
@@ -98,18 +106,37 @@ namespace DiffXL.LOGIC.Diff
                     items.Add(CreateBackgroundDiff(lc, rc, sheetL, sheetR));
                 }
 
-                // 3) 余りは Text 片側差分
+                // 3) 余りは Text 片側差分（総当たり対象なら保留）
                 while (lq.Count > 0)
                 {
                     CellContent lc = lq.Dequeue();
-                    items.Add(CreateTextOnlyLeft(lc, sheetL, sheetR));
+                    if (pairwise)
+                    {
+                        leftUnmatched.Add(lc);
+                    }
+                    else
+                    {
+                        items.Add(CreateTextOnlyLeft(lc, sheetL, sheetR));
+                    }
                 }
 
                 while (rq.Count > 0)
                 {
                     CellContent rc = rq.Dequeue();
-                    items.Add(CreateTextOnlyRight(rc, sheetL, sheetR));
+                    if (pairwise)
+                    {
+                        rightUnmatched.Add(rc);
+                    }
+                    else
+                    {
+                        items.Add(CreateTextOnlyRight(rc, sheetL, sheetR));
+                    }
                 }
+            }
+
+            if (pairwise)
+            {
+                AddPairwiseMatches(leftUnmatched, rightUnmatched, sheetL, sheetR, rules, items);
             }
 
             // OrderHint 昇順で安定化（同一なら Summary）
@@ -120,13 +147,93 @@ namespace DiffXL.LOGIC.Diff
         }
 
         /// <summary>
-        /// 比較キー（Text + 区切り + 背景）。null 背景は空文字。
+        /// 比較キー（正規化 Text + 区切り + 背景）。null 背景は空文字。
         /// </summary>
         internal static string MakeFullKey(CellContent cell)
         {
-            string text = cell != null && cell.Text != null ? cell.Text : string.Empty;
+            return MakeFullKey(cell, null);
+        }
+
+        /// <summary>
+        /// 比較キー（正規化 Text + 区切り + 背景）。null 背景は空文字。
+        /// </summary>
+        internal static string MakeFullKey(CellContent cell, CompareRules rules)
+        {
+            string text = CellTextComparer.Normalize(cell != null ? cell.Text : null, rules);
             string bg = cell != null && cell.BackgroundArgb != null ? cell.BackgroundArgb : string.Empty;
             return text + KeySep + bg;
+        }
+
+        /// <summary>
+        /// 数値許容差・空欄=0 はハッシュキーで表現できないため、残りの総当たり照合が要るか。
+        /// </summary>
+        private static bool RequiresPairwise(CompareRules rules)
+        {
+            return rules != null
+                && (rules.NumericToleranceAbsolute > 0
+                    || rules.NumericTolerancePercent > 0
+                    || rules.EmptyEqualsZero);
+        }
+
+        /// <summary>
+        /// 数値許容差・空欄=0 用の残り同士照合。
+        /// 完全キーと正規化 Text グループで消費されなかった残りだけを対象にするため O(n*m) は残りに限定される。
+        /// Text が等しい残りは背景差のみ差分とし、背景も同じなら差分にしない。
+        /// </summary>
+        private static void AddPairwiseMatches(
+            List<CellContent> leftRemain,
+            List<CellContent> rightRemain,
+            string sheetL,
+            string sheetR,
+            CompareRules rules,
+            List<DiffItem> items)
+        {
+            var usedRight = new bool[rightRemain.Count];
+            for (int i = 0; i < leftRemain.Count; i++)
+            {
+                CellContent lc = leftRemain[i];
+                int match = -1;
+                for (int j = 0; j < rightRemain.Count; j++)
+                {
+                    if (usedRight[j])
+                    {
+                        continue;
+                    }
+
+                    CellContent rc = rightRemain[j];
+                    if (CellTextComparer.AreEqual(
+                        lc != null ? lc.Text : null,
+                        rc != null ? rc.Text : null,
+                        rules))
+                    {
+                        match = j;
+                        break;
+                    }
+                }
+
+                if (match < 0)
+                {
+                    items.Add(CreateTextOnlyLeft(lc, sheetL, sheetR));
+                    continue;
+                }
+
+                usedRight[match] = true;
+                CellContent matched = rightRemain[match];
+                string bgL = lc != null ? lc.BackgroundArgb : null;
+                string bgR = matched != null ? matched.BackgroundArgb : null;
+                if (!string.Equals(bgL ?? string.Empty, bgR ?? string.Empty, StringComparison.Ordinal))
+                {
+                    items.Add(CreateBackgroundDiff(lc, matched, sheetL, sheetR));
+                }
+            }
+
+            for (int j = 0; j < rightRemain.Count; j++)
+            {
+                if (!usedRight[j])
+                {
+                    items.Add(CreateTextOnlyRight(rightRemain[j], sheetL, sheetR));
+                }
+            }
         }
 
         /// <summary>

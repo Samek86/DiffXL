@@ -208,7 +208,8 @@ namespace DiffXL.LOGIC.Diff
                 var swLayout = Stopwatch.StartNew();
                 DiffResultLinker.AttachExpandedLayouts(
                     result,
-                    options != null ? options.KeyColumns : null);
+                    options != null ? options.KeyColumns : null,
+                    options != null ? options.Rules : null);
                 DiffResultLinker.MergeOneSidedTextsOnSamePair(result);
                 swLayout.Stop();
                 result.Timings.LayoutMs = swLayout.ElapsedMilliseconds;
@@ -368,7 +369,8 @@ namespace DiffXL.LOGIC.Diff
             var swLayout = Stopwatch.StartNew();
             DiffResultLinker.AttachExpandedLayouts(
                 result,
-                options != null ? options.KeyColumns : null);
+                options != null ? options.KeyColumns : null,
+                options != null ? options.Rules : null);
             DiffResultLinker.MergeOneSidedTextsOnSamePair(result);
             swLayout.Stop();
             result.Timings.LayoutMs = swLayout.ElapsedMilliseconds;
@@ -531,9 +533,10 @@ namespace DiffXL.LOGIC.Diff
             out long imageMs)
         {
             double baseHint = pairIndex * 1000.0;
+            CompareRules rules = options != null ? options.Rules : null;
             var sw = Stopwatch.StartNew();
             foreach (DiffItem item in CellBagComparer.Compare(
-                leftSheet.LooseCells, rightSheet.LooseCells, pair))
+                leftSheet.LooseCells, rightSheet.LooseCells, pair, rules))
             {
                 if (item == null)
                 {
@@ -546,7 +549,7 @@ namespace DiffXL.LOGIC.Diff
 
             IList<int> keyColumns = options != null ? options.KeyColumns : null;
             foreach (DiffItem item in TableCompareService.Compare(
-                leftSheet.Tables, rightSheet.Tables, pair, keyColumns))
+                leftSheet.Tables, rightSheet.Tables, pair, keyColumns, rules))
             {
                 if (item == null)
                 {
@@ -570,7 +573,7 @@ namespace DiffXL.LOGIC.Diff
                 result.Items,
                 pairIndex);
             foreach (DiffItem item in ShapeCompareService.Compare(
-                leftSheet.Shapes, rightSheet.Shapes, pair))
+                leftSheet.Shapes, rightSheet.Shapes, pair, rules))
             {
                 if (item == null)
                 {

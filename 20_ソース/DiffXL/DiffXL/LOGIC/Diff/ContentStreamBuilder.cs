@@ -382,6 +382,7 @@ namespace DiffXL.LOGIC.Diff
         private static SheetContent _layoutCacheRight;
         private static ContentStreamLayout _layoutCache;
         private static string _layoutCacheKeySig;
+        private static string _layoutCacheRulesSig;
 
         /// <summary>
         /// ブロック一致の類似度しきい値（SequenceAligner 共通）。
@@ -404,8 +405,11 @@ namespace DiffXL.LOGIC.Diff
         /// 1 シートから出現順ストリームを構築する。
         /// </summary>
         /// <param name="sheet">シート（null 可）</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         /// <returns>行→列順のブロック列</returns>
-        public static IList<ContentStreamBlock> Build(SheetContent sheet)
+        public static IList<ContentStreamBlock> Build(
+            SheetContent sheet,
+            CompareRules rules = null)
         {
             var list = new List<ContentStreamBlock>();
             if (sheet == null)
@@ -429,7 +433,7 @@ namespace DiffXL.LOGIC.Diff
                         Column = table.ColStart,
                         OrderHint = OrderKey(table.RowStart, table.ColStart),
                         Id = "T:" + (table.Id ?? string.Empty),
-                        Signature = "T|" + TableSignature(table),
+                        Signature = "T|" + TableSignature(table, rules),
                         Table = table
                     });
                 }
@@ -481,7 +485,7 @@ namespace DiffXL.LOGIC.Diff
                         OrderHint = OrderKey(row, col),
                         Id = "S:" + (shape.Id ?? shape.OrderIndex.ToString(CultureInfo.InvariantCulture)),
                         Signature = "S|" + (shape.ContentHash ?? string.Empty) + "|"
-                            + (shape.Text ?? string.Empty) + "|" + (shape.Kind ?? string.Empty),
+                            + CellTextComparer.Normalize(shape.Text, rules) + "|" + (shape.Kind ?? string.Empty),
                         Shape = shape
                     });
                 }
@@ -510,7 +514,7 @@ namespace DiffXL.LOGIC.Diff
                         Column = col,
                         OrderHint = OrderKey(row, col),
                         Id = "C:R" + row.ToString(CultureInfo.InvariantCulture),
-                        Signature = "C|" + LooseRowSignature(cells),
+                        Signature = "C|" + LooseRowSignature(cells, rules),
                         Cells = cells
                     });
                 }
@@ -523,16 +527,20 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// 左右ストリームを SequenceAligner で対応付ける。
         /// </summary>
+        /// <param name="left">左ブロック列</param>
+        /// <param name="right">右ブロック列</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         public static IList<ContentStreamPair> Align(
             IList<ContentStreamBlock> left,
-            IList<ContentStreamBlock> right)
+            IList<ContentStreamBlock> right,
+            CompareRules rules = null)
         {
             IList<ContentStreamBlock> l = left ?? Array.Empty<ContentStreamBlock>();
             IList<ContentStreamBlock> r = right ?? Array.Empty<ContentStreamBlock>();
             IList<AlignStep> steps = SequenceAligner.Align(
                 l.Count,
                 r.Count,
-                (i, j) => BlockSimilarity(l[i], r[j]),
+                (i, j) => BlockSimilarity(l[i], r[j], rules),
                 MatchThreshold,
                 SkipCost);
 
@@ -576,32 +584,37 @@ namespace DiffXL.LOGIC.Diff
 
         /// <summary>
         /// 左右シートから展開済みストリームレイアウトを構築する。
-        /// 同一シート参照かつ同一キー列署名の連続呼び出しはキャッシュを返す（左右ペイン二重計算防止）。
+        /// 同一シート参照かつ同一キー列署名・同一比較ルール署名の連続呼び出しはキャッシュを返す（左右ペイン二重計算防止）。
         /// </summary>
         /// <param name="leftSheet">左シート</param>
         /// <param name="rightSheet">右シート</param>
         /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         public static ContentStreamLayout GetOrBuildLayout(
             SheetContent leftSheet,
             SheetContent rightSheet,
-            IList<int> keyColumns = null)
+            IList<int> keyColumns = null,
+            CompareRules rules = null)
         {
             string keySig = MakeKeyColumnsSignature(keyColumns);
+            string rulesSig = MakeRulesSignature(rules);
             lock (LayoutCacheLock)
             {
                 if (_layoutCache != null
                     && ReferenceEquals(_layoutCacheLeft, leftSheet)
                     && ReferenceEquals(_layoutCacheRight, rightSheet)
-                    && string.Equals(_layoutCacheKeySig, keySig, StringComparison.Ordinal))
+                    && string.Equals(_layoutCacheKeySig, keySig, StringComparison.Ordinal)
+                    && string.Equals(_layoutCacheRulesSig, rulesSig, StringComparison.Ordinal))
                 {
                     return _layoutCache;
                 }
 
-                ContentStreamLayout layout = BuildLayout(leftSheet, rightSheet, keyColumns);
+                ContentStreamLayout layout = BuildLayout(leftSheet, rightSheet, keyColumns, rules);
                 _layoutCacheLeft = leftSheet;
                 _layoutCacheRight = rightSheet;
                 _layoutCache = layout;
                 _layoutCacheKeySig = keySig;
+                _layoutCacheRulesSig = rulesSig;
                 return layout;
             }
         }
@@ -617,6 +630,7 @@ namespace DiffXL.LOGIC.Diff
                 _layoutCacheRight = null;
                 _layoutCache = null;
                 _layoutCacheKeySig = null;
+                _layoutCacheRulesSig = null;
             }
         }
 
@@ -626,15 +640,17 @@ namespace DiffXL.LOGIC.Diff
         /// <param name="leftSheet">左シート</param>
         /// <param name="rightSheet">右シート</param>
         /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         public static ContentStreamLayout BuildLayout(
             SheetContent leftSheet,
             SheetContent rightSheet,
-            IList<int> keyColumns = null)
+            IList<int> keyColumns = null,
+            CompareRules rules = null)
         {
-            IList<ContentStreamBlock> leftBlocks = Build(leftSheet);
-            IList<ContentStreamBlock> rightBlocks = Build(rightSheet);
-            IList<ContentStreamPair> blockPairs = Align(leftBlocks, rightBlocks);
-            IList<ContentStreamPair> expanded = ExpandTables(blockPairs, keyColumns);
+            IList<ContentStreamBlock> leftBlocks = Build(leftSheet, rules);
+            IList<ContentStreamBlock> rightBlocks = Build(rightSheet, rules);
+            IList<ContentStreamPair> blockPairs = Align(leftBlocks, rightBlocks, rules);
+            IList<ContentStreamPair> expanded = ExpandTables(blockPairs, keyColumns, rules);
             return new ContentStreamLayout(expanded);
         }
 
@@ -644,9 +660,11 @@ namespace DiffXL.LOGIC.Diff
         /// </summary>
         /// <param name="pairs">ブロック対応列</param>
         /// <param name="keyColumns">テーブル行キー列（null/空なら従来アライン）</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         public static IList<ContentStreamPair> ExpandTables(
             IList<ContentStreamPair> pairs,
-            IList<int> keyColumns = null)
+            IList<int> keyColumns = null,
+            CompareRules rules = null)
         {
             var result = new List<ContentStreamPair>();
             if (pairs == null || pairs.Count == 0)
@@ -679,7 +697,7 @@ namespace DiffXL.LOGIC.Diff
                     continue;
                 }
 
-                ExpandOneTablePair(pair, result, keyColumns);
+                ExpandOneTablePair(pair, result, keyColumns, rules);
             }
 
             return result;
@@ -691,7 +709,8 @@ namespace DiffXL.LOGIC.Diff
         private static void ExpandOneTablePair(
             ContentStreamPair pair,
             List<ContentStreamPair> result,
-            IList<int> keyColumns)
+            IList<int> keyColumns,
+            CompareRules rules)
         {
             TableBlock leftTable = pair.Left != null ? pair.Left.Table : null;
             TableBlock rightTable = pair.Right != null ? pair.Right.Table : null;
@@ -716,7 +735,7 @@ namespace DiffXL.LOGIC.Diff
             IList<AlignStep> steps;
             if (leftTable != null && rightTable != null)
             {
-                steps = TableRowAligner.AlignRowsByKey(leftRows, rightRows, keyColumns);
+                steps = TableRowAligner.AlignRowsByKey(leftRows, rightRows, keyColumns, rules);
             }
             else if (leftTable != null)
             {
@@ -757,13 +776,13 @@ namespace DiffXL.LOGIC.Diff
                 if ((step.Op == AlignOp.Match || step.Op == AlignOp.SkipLeft)
                     && step.LeftIndex >= 0 && step.LeftIndex < leftRows.Count)
                 {
-                    lb = MakeTableRowBlock(leftTable, leftRows[step.LeftIndex], step.LeftIndex, pair.Left);
+                    lb = MakeTableRowBlock(leftTable, leftRows[step.LeftIndex], step.LeftIndex, pair.Left, rules);
                 }
 
                 if ((step.Op == AlignOp.Match || step.Op == AlignOp.SkipRight)
                     && step.RightIndex >= 0 && step.RightIndex < rightRows.Count)
                 {
-                    rb = MakeTableRowBlock(rightTable, rightRows[step.RightIndex], step.RightIndex, pair.Right);
+                    rb = MakeTableRowBlock(rightTable, rightRows[step.RightIndex], step.RightIndex, pair.Right, rules);
                 }
 
                 if (lb == null && rb == null)
@@ -803,7 +822,8 @@ namespace DiffXL.LOGIC.Diff
             TableBlock table,
             IList<CellContent> rowCells,
             int rowIndex,
-            ContentStreamBlock source)
+            ContentStreamBlock source,
+            CompareRules rules)
         {
             int excelRow = ResolveExcelRow(rowCells, table, rowIndex);
             int col = table != null ? table.ColStart : (source != null ? source.Column : 0);
@@ -819,7 +839,7 @@ namespace DiffXL.LOGIC.Diff
                 OrderHint = baseHint + (rowIndex + 1) * 0.001,
                 Id = "TR:" + (table != null ? table.Id ?? string.Empty : string.Empty)
                     + ":" + rowIndex.ToString(CultureInfo.InvariantCulture),
-                Signature = "TR|" + TableRowAligner.MakeRowKey(rowCells),
+                Signature = "TR|" + TableRowAligner.MakeRowKey(rowCells, rules),
                 Table = table,
                 Cells = rowCells
             };
@@ -872,6 +892,25 @@ namespace DiffXL.LOGIC.Diff
         }
 
         /// <summary>
+        /// 比較ルールのキャッシュ署名（既定は空文字）。
+        /// </summary>
+        private static string MakeRulesSignature(CompareRules rules)
+        {
+            if (CellTextComparer.IsDefault(rules))
+            {
+                return string.Empty;
+            }
+
+            return string.Concat(
+                rules.IgnoreWhitespace ? "W" : "-",
+                rules.IgnoreCase ? "C" : "-",
+                rules.EmptyEqualsZero ? "Z" : "-",
+                rules.NumericToleranceAbsolute.ToString("R", CultureInfo.InvariantCulture),
+                ";",
+                rules.NumericTolerancePercent.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
         /// OrderHint に最も近いペア index を返す（見つからなければ -1）。
         /// </summary>
         public static int FindNearestPairIndex(IList<ContentStreamPair> pairs, double orderHint)
@@ -916,7 +955,13 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// ブロック類似度 0..1。種別不一致は 0。
         /// </summary>
-        public static double BlockSimilarity(ContentStreamBlock a, ContentStreamBlock b)
+        /// <param name="a">左ブロック</param>
+        /// <param name="b">右ブロック</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
+        public static double BlockSimilarity(
+            ContentStreamBlock a,
+            ContentStreamBlock b,
+            CompareRules rules = null)
         {
             if (a == null || b == null || a.Kind != b.Kind)
             {
@@ -931,13 +976,13 @@ namespace DiffXL.LOGIC.Diff
             switch (a.Kind)
             {
                 case ContentBlockKind.LooseRow:
-                    return LooseRowSimilarity(a, b);
+                    return LooseRowSimilarity(a, b, rules);
                 case ContentBlockKind.Table:
-                    return TableBlockSimilarity(a.Table, b.Table);
+                    return TableBlockSimilarity(a.Table, b.Table, rules);
                 case ContentBlockKind.Image:
                     return ImageSimilarity(a.Image, b.Image);
                 case ContentBlockKind.Shape:
-                    return ShapeSimilarity(a.Shape, b.Shape);
+                    return ShapeSimilarity(a.Shape, b.Shape, rules);
                 default:
                     return 0;
             }
@@ -993,7 +1038,7 @@ namespace DiffXL.LOGIC.Diff
             return r * 1000.0 + c;
         }
 
-        private static string LooseRowSignature(IList<CellContent> cells)
+        private static string LooseRowSignature(IList<CellContent> cells, CompareRules rules)
         {
             var sb = new StringBuilder();
             foreach (CellContent cell in cells)
@@ -1008,7 +1053,7 @@ namespace DiffXL.LOGIC.Diff
                     sb.Append('\t');
                 }
 
-                sb.Append(cell.Text ?? string.Empty);
+                sb.Append(CellTextComparer.Normalize(cell.Text, rules));
                 sb.Append('\0');
                 sb.Append(cell.BackgroundArgb ?? string.Empty);
             }
@@ -1016,7 +1061,7 @@ namespace DiffXL.LOGIC.Diff
             return sb.ToString();
         }
 
-        private static string TableSignature(TableBlock table)
+        private static string TableSignature(TableBlock table, CompareRules rules)
         {
             if (table == null || table.Rows == null)
             {
@@ -1033,7 +1078,9 @@ namespace DiffXL.LOGIC.Diff
 
                 foreach (CellContent cell in row)
                 {
-                    sb.Append(cell != null ? (cell.Text ?? string.Empty) : string.Empty);
+                    sb.Append(cell != null
+                        ? CellTextComparer.Normalize(cell.Text, rules)
+                        : string.Empty);
                     sb.Append('|');
                 }
 
@@ -1048,21 +1095,21 @@ namespace DiffXL.LOGIC.Diff
         /// ペア可能なら SequenceAligner の MatchThreshold 以上へスケールする。
         /// （製品カタログのように行 ID は同じで状態列だけ違う表も対応できる）
         /// </summary>
-        private static double TableBlockSimilarity(TableBlock a, TableBlock b)
+        private static double TableBlockSimilarity(TableBlock a, TableBlock b, CompareRules rules)
         {
             if (a == null || b == null || a.Rows == null || b.Rows == null)
             {
                 return 0;
             }
 
-            List<string> keysA = CollectRowKeyList(a);
-            List<string> keysB = CollectRowKeyList(b);
+            List<string> keysA = CollectRowKeyList(a, rules);
+            List<string> keysB = CollectRowKeyList(b, rules);
             double jaccard = MultisetJaccard(keysA, keysB);
             // 行キー Jaccard が既に十分なら高コストな行 LCS は省略（長大表のストリーム Align 用）
             double raw = jaccard;
             if (jaccard < TablePairMinSimilarity)
             {
-                double soft = TableRowAligner.SoftTableSimilarity(a, b);
+                double soft = TableRowAligner.SoftTableSimilarity(a, b, rules);
                 raw = Math.Max(jaccard, soft);
             }
 
@@ -1082,7 +1129,7 @@ namespace DiffXL.LOGIC.Diff
             return MatchThreshold + (1.0 - MatchThreshold) * t;
         }
 
-        private static List<string> CollectRowKeyList(TableBlock table)
+        private static List<string> CollectRowKeyList(TableBlock table, CompareRules rules)
         {
             var keys = new List<string>();
             if (table == null || table.Rows == null)
@@ -1105,7 +1152,9 @@ namespace DiffXL.LOGIC.Diff
                         sb.Append('\t');
                     }
 
-                    sb.Append(cell != null ? (cell.Text ?? string.Empty) : string.Empty);
+                    sb.Append(cell != null
+                        ? CellTextComparer.Normalize(cell.Text, rules)
+                        : string.Empty);
                 }
 
                 keys.Add(sb.ToString());
@@ -1125,7 +1174,10 @@ namespace DiffXL.LOGIC.Diff
         /// 文字 bigram / トークン重複の最大値。
         /// 同一行番号なら Match 可能に底上げ。行番号が違っても PairMin 以上なら UI 閾値へスケール。
         /// </summary>
-        private static double LooseRowSimilarity(ContentStreamBlock a, ContentStreamBlock b)
+        private static double LooseRowSimilarity(
+            ContentStreamBlock a,
+            ContentStreamBlock b,
+            CompareRules rules)
         {
             if (a == null || b == null)
             {
@@ -1138,10 +1190,10 @@ namespace DiffXL.LOGIC.Diff
             }
 
             double prefix = TextOverlap(a.Signature, b.Signature);
-            double bag = MultisetJaccard(CellTextKeys(a.Cells), CellTextKeys(b.Cells));
-            double soft = SoftCellOverlap(a.Cells, b.Cells);
-            string ta = JoinCellTexts(a.Cells);
-            string tb = JoinCellTexts(b.Cells);
+            double bag = MultisetJaccard(CellTextKeys(a.Cells, rules), CellTextKeys(b.Cells, rules));
+            double soft = SoftCellOverlap(a.Cells, b.Cells, rules);
+            string ta = JoinCellTexts(a.Cells, rules);
+            string tb = JoinCellTexts(b.Cells, rules);
             double bigram = CharBigramDice(ta, tb);
             double tokens = TokenOverlap(ta, tb);
             double sim = Math.Max(prefix, Math.Max(bag, Math.Max(soft, Math.Max(bigram, tokens))));
@@ -1169,7 +1221,7 @@ namespace DiffXL.LOGIC.Diff
             return sim;
         }
 
-        private static string JoinCellTexts(IList<CellContent> cells)
+        private static string JoinCellTexts(IList<CellContent> cells, CompareRules rules)
         {
             if (cells == null || cells.Count == 0)
             {
@@ -1179,7 +1231,10 @@ namespace DiffXL.LOGIC.Diff
             var sb = new StringBuilder();
             foreach (CellContent cell in cells)
             {
-                if (cell == null || string.IsNullOrEmpty(cell.Text))
+                string text = cell != null
+                    ? CellTextComparer.Normalize(cell.Text, rules)
+                    : string.Empty;
+                if (text.Length == 0)
                 {
                     continue;
                 }
@@ -1189,7 +1244,7 @@ namespace DiffXL.LOGIC.Diff
                     sb.Append(' ');
                 }
 
-                sb.Append(cell.Text);
+                sb.Append(text);
             }
 
             return sb.ToString();
@@ -1308,7 +1363,7 @@ namespace DiffXL.LOGIC.Diff
             return set;
         }
 
-        private static List<string> CellTextKeys(IList<CellContent> cells)
+        private static List<string> CellTextKeys(IList<CellContent> cells, CompareRules rules)
         {
             var keys = new List<string>();
             if (cells == null)
@@ -1323,7 +1378,7 @@ namespace DiffXL.LOGIC.Diff
                     continue;
                 }
 
-                keys.Add(cell.Text ?? string.Empty);
+                keys.Add(CellTextComparer.Normalize(cell.Text, rules));
             }
 
             return keys;
@@ -1332,10 +1387,13 @@ namespace DiffXL.LOGIC.Diff
         /// <summary>
         /// セル同士をソフト対応（完全一致 / 一方が他方の接頭辞）し、対応数 / max(|L|,|R|) を返す。
         /// </summary>
-        private static double SoftCellOverlap(IList<CellContent> left, IList<CellContent> right)
+        private static double SoftCellOverlap(
+            IList<CellContent> left,
+            IList<CellContent> right,
+            CompareRules rules)
         {
-            List<string> la = CellTextKeys(left);
-            List<string> rb = CellTextKeys(right);
+            List<string> la = CellTextKeys(left, rules);
+            List<string> rb = CellTextKeys(right, rules);
             if (la.Count == 0 && rb.Count == 0)
             {
                 return 1.0;
@@ -1359,7 +1417,7 @@ namespace DiffXL.LOGIC.Diff
                         continue;
                     }
 
-                    double s = SoftTextSimilarity(la[i], rb[j]);
+                    double s = SoftTextSimilarity(la[i], rb[j], rules);
                     if (s > best)
                     {
                         best = s;
@@ -1378,11 +1436,11 @@ namespace DiffXL.LOGIC.Diff
             return denom <= 0 ? 0 : matched / denom;
         }
 
-        private static double SoftTextSimilarity(string a, string b)
+        private static double SoftTextSimilarity(string a, string b, CompareRules rules)
         {
-            a = a ?? string.Empty;
-            b = b ?? string.Empty;
-            if (string.Equals(a, b, StringComparison.Ordinal))
+            a = CellTextComparer.Normalize(a, rules);
+            b = CellTextComparer.Normalize(b, rules);
+            if (CellTextComparer.AreEqual(a, b, rules))
             {
                 return 1.0;
             }
@@ -1497,7 +1555,10 @@ namespace DiffXL.LOGIC.Diff
             return sim;
         }
 
-        private static double ShapeSimilarity(ShapeContent a, ShapeContent b)
+        private static double ShapeSimilarity(
+            ShapeContent a,
+            ShapeContent b,
+            CompareRules rules)
         {
             if (a == null || b == null)
             {
@@ -1510,8 +1571,8 @@ namespace DiffXL.LOGIC.Diff
                 return 1.0;
             }
 
-            if (!string.IsNullOrEmpty(a.Text)
-                && string.Equals(a.Text, b.Text, StringComparison.Ordinal))
+            if ((!string.IsNullOrEmpty(a.Text) || !string.IsNullOrEmpty(b.Text))
+                && CellTextComparer.AreEqual(a.Text, b.Text, rules))
             {
                 return 0.85;
             }

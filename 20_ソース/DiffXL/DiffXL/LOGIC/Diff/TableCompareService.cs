@@ -28,12 +28,14 @@ namespace DiffXL.LOGIC.Diff
         /// <param name="rightTables">右シートのテーブル一覧</param>
         /// <param name="pair">シート対応</param>
         /// <param name="keyColumns">行キー列（null/空なら従来の AlignRows）</param>
+        /// <param name="rules">比較ルール（null なら完全一致）</param>
         /// <returns>差分一覧（空でも null ではない）</returns>
         public static IList<DiffItem> Compare(
             IList<TableBlock> leftTables,
             IList<TableBlock> rightTables,
             SheetPair pair,
-            IList<int> keyColumns = null)
+            IList<int> keyColumns = null,
+            CompareRules rules = null)
         {
             var items = new List<DiffItem>();
 
@@ -46,7 +48,7 @@ namespace DiffXL.LOGIC.Diff
             IList<AlignStep> tableSteps = SequenceAligner.Align(
                 left.Count,
                 right.Count,
-                (i, j) => TableSimilarity(left[i], right[j]),
+                (i, j) => TableSimilarity(left[i], right[j], rules),
                 TableMatchThreshold,
                 TableSkipCost);
 
@@ -56,7 +58,7 @@ namespace DiffXL.LOGIC.Diff
                 {
                     TableBlock lt = left[step.LeftIndex];
                     TableBlock rt = right[step.RightIndex];
-                    CompareMatchedTables(lt, rt, sheetL, sheetR, items, keyColumns);
+                    CompareMatchedTables(lt, rt, sheetL, sheetR, items, keyColumns, rules);
                 }
                 else if (step.Op == AlignOp.SkipLeft)
                 {
@@ -82,7 +84,8 @@ namespace DiffXL.LOGIC.Diff
             string sheetL,
             string sheetR,
             List<DiffItem> items,
-            IList<int> keyColumns)
+            IList<int> keyColumns,
+            CompareRules rules)
         {
             IList<IList<CellContent>> leftRows =
                 leftTable != null && leftTable.Rows != null
@@ -98,8 +101,8 @@ namespace DiffXL.LOGIC.Diff
 
             bool useKeys = keyColumns != null && keyColumns.Count > 0;
             IList<AlignStep> rowSteps = useKeys
-                ? TableRowAligner.AlignRowsByKey(leftRows, rightRows, keyColumns)
-                : TableRowAligner.AlignRows(leftRows, rightRows);
+                ? TableRowAligner.AlignRowsByKey(leftRows, rightRows, keyColumns, rules)
+                : TableRowAligner.AlignRows(leftRows, rightRows, rules);
 
             foreach (AlignStep step in rowSteps)
             {
@@ -139,7 +142,8 @@ namespace DiffXL.LOGIC.Diff
                         tableIdR,
                         step.LeftIndex,
                         step.RightIndex,
-                        items);
+                        items,
+                        rules);
                     // キー一致の移動でセル変更が無いときも、移動が見えるよう 1 件出す
                     if (step.IsMoved && items.Count == before)
                     {
@@ -223,7 +227,8 @@ namespace DiffXL.LOGIC.Diff
             string tableIdR,
             int rowIndexL,
             int rowIndexR,
-            List<DiffItem> items)
+            List<DiffItem> items,
+            CompareRules rules)
         {
             int leftLen = leftRow != null ? leftRow.Count : 0;
             int rightLen = rightRow != null ? rightRow.Count : 0;
@@ -236,7 +241,7 @@ namespace DiffXL.LOGIC.Diff
                 string lt = GetText(lc);
                 string rt = GetText(rc);
 
-                if (string.Equals(lt, rt, StringComparison.Ordinal))
+                if (CellTextComparer.AreEqual(lt, rt, rules))
                 {
                     continue;
                 }
@@ -374,10 +379,13 @@ namespace DiffXL.LOGIC.Diff
         /// 2 テーブルの粗類似度。
         /// 行キー多重集合 Jaccard と行 LCS ソフト類似度の大きい方（ContentStreamBuilder と揃える）。
         /// </summary>
-        private static double TableSimilarity(TableBlock left, TableBlock right)
+        private static double TableSimilarity(
+            TableBlock left,
+            TableBlock right,
+            CompareRules rules)
         {
-            List<string> leftKeys = CollectRowKeys(left);
-            List<string> rightKeys = CollectRowKeys(right);
+            List<string> leftKeys = CollectRowKeys(left, rules);
+            List<string> rightKeys = CollectRowKeys(right, rules);
 
             if (leftKeys.Count == 0 && rightKeys.Count == 0)
             {
@@ -426,14 +434,14 @@ namespace DiffXL.LOGIC.Diff
             }
 
             double jaccard = union == 0 ? 1.0 : (double)inter / union;
-            double soft = TableRowAligner.SoftTableSimilarity(left, right);
+            double soft = TableRowAligner.SoftTableSimilarity(left, right, rules);
             return Math.Max(jaccard, soft);
         }
 
         /// <summary>
         /// テーブルの行キー一覧を収集する。
         /// </summary>
-        private static List<string> CollectRowKeys(TableBlock table)
+        private static List<string> CollectRowKeys(TableBlock table, CompareRules rules)
         {
             var keys = new List<string>();
             if (table == null || table.Rows == null)
@@ -443,7 +451,7 @@ namespace DiffXL.LOGIC.Diff
 
             for (int i = 0; i < table.Rows.Count; i++)
             {
-                keys.Add(TableRowAligner.MakeRowKey(table.Rows[i]));
+                keys.Add(TableRowAligner.MakeRowKey(table.Rows[i], rules));
             }
 
             return keys;
