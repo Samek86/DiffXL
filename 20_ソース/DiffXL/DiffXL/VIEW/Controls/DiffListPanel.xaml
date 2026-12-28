@@ -57,7 +57,7 @@
                         x:Name="CollapseButton"
                         Style="{StaticResource ToolBarButtonStyle}"
                         Content="折りたたむ"
-                        Margin="8,0,0,0"
+                        Margin="4,0,0,0"
                         ToolTip="差分一覧を折りたたむ (Ctrl+L)"
                         Click="Collapse_Click" />
                 </StackPanel>
@@ -70,11 +70,50 @@
             VirtualizingPanel.IsVirtualizing="True"
             VirtualizingPanel.VirtualizationMode="Recycling"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            SizeChanged="RowsList_SizeChanged"
             SelectionChanged="RowsList_SelectionChanged"
             PreviewKeyDown="RowsList_PreviewKeyDown">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="MinHeight" Value="24" />
+                    <Setter Property="VerticalContentAlignment" Value="Center" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                                <Border
+                                    x:Name="Bd"
+                                    Background="{TemplateBinding Background}"
+                                    SnapsToDevicePixels="True">
+                                    <GridViewRowPresenter
+                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                        Columns="{TemplateBinding GridView.ColumnCollection}"
+                                        Content="{TemplateBinding Content}" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#FFF3F4F6" />
+                                    </Trigger>
+                                    <!-- フォーカスの有無で色を変えない（F8 移動中も現在行が分かるように） -->
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#FFDBEAFE" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListView.ItemContainerStyle>
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Header="種類" Width="104">
+                    <GridView.ColumnHeaderContainerStyle>
+                        <Style TargetType="GridViewColumnHeader">
+                            <Setter Property="HorizontalContentAlignment" Value="Left" />
+                        </Style>
+                    </GridView.ColumnHeaderContainerStyle>
+                    <GridViewColumn x:Name="KindColumn" Header="種類" Width="104">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <Border
@@ -86,10 +125,39 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="シート" Width="144" DisplayMemberBinding="{Binding SheetLabel}" />
-                    <GridViewColumn Header="位置" Width="96" DisplayMemberBinding="{Binding PositionLabel}" />
-                    <GridViewColumn Header="左側の内容" Width="320" DisplayMemberBinding="{Binding LeftText}" />
-                    <GridViewColumn Header="右側の内容" Width="320" DisplayMemberBinding="{Binding RightText}" />
+                    <GridViewColumn x:Name="SheetColumn" Header="シート" Width="144" DisplayMemberBinding="{Binding SheetLabel}" />
+                    <GridViewColumn x:Name="PositionColumn" Header="位置" Width="96" DisplayMemberBinding="{Binding PositionLabel}" />
+                    <!-- 内容 2 列の幅は残り幅の半分ずつ（RowsList_SizeChanged で更新） -->
+                    <GridViewColumn x:Name="LeftContentColumn" Header="左側の内容" Width="320">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock
+                                    Text="{Binding LeftText}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.IsEnabled="{Binding HasLeftText}"
+                                    ToolTipService.ShowDuration="30000">
+                                    <TextBlock.ToolTip>
+                                        <TextBlock MaxWidth="640" Text="{Binding LeftFullText}" TextWrapping="Wrap" />
+                                    </TextBlock.ToolTip>
+                                </TextBlock>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn x:Name="RightContentColumn" Header="右側の内容" Width="320">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock
+                                    Text="{Binding RightText}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTipService.IsEnabled="{Binding HasRightText}"
+                                    ToolTipService.ShowDuration="30000">
+                                    <TextBlock.ToolTip>
+                                        <TextBlock MaxWidth="640" Text="{Binding RightFullText}" TextWrapping="Wrap" />
+                                    </TextBlock.ToolTip>
+                                </TextBlock>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
                 </GridView>
             </ListView.View>
         </ListView>

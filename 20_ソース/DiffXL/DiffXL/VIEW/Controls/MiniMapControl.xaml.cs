@@ -1087,14 +1087,12 @@ namespace DiffXL.VIEW.Controls
             List<DiffItem> visible = GetVisibleMarkers();
             if (visible.Count == 0)
             {
-                HintText.Text = "差分なし\nドラッグでスクロール";
+                HintText.Text = "差分なし\nドラッグで\nスクロール";
                 return;
             }
 
             int pct = (int)Math.Round(_contentViewportRatio * 100);
-            HintText.Text = "差分 " + visible.Count + " 件\n"
-                + "表示 " + pct + "%\n"
-                + "ドラッグでスクロール";
+            HintText.Text = "表示 " + pct + "%\nドラッグで\nスクロール";
         }
 
         private static string Truncate(string s, int max)

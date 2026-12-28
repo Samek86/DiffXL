@@ -33,6 +33,12 @@
             Grid.Row="1"
             Orientation="Horizontal"
             Margin="8,4,8,4">
+            <TextBlock
+                Margin="0,0,8,0"
+                VerticalAlignment="Center"
+                FontSize="11"
+                Foreground="{StaticResource Brush.TextMuted}"
+                Text="次の差分の対象" />
             <ToggleButton
                 x:Name="ChipAll"
                 Style="{StaticResource ToolBarToggleButtonStyle}"

@@ -466,7 +466,7 @@ namespace DiffXL.VIEW.Controls
         public event Action<string> OpenFailed;
 
         /// <summary>
-        /// .xlsx がこのペインにドロップされた（その側のファイル差し替え要求）。
+        /// .xlsx がこのペインにドロップされた、または「開く」で選ばれた（その側のファイル差し替え要求）。
         /// </summary>
         public event Action<string> FileDropped;
 
@@ -550,8 +550,7 @@ namespace DiffXL.VIEW.Controls
             {
                 CloseFile();
                 _filePath = fullPath;
-                PathText.Text = fullPath;
-                PathText.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
+                ShowPath(fullPath);
                 OpenSucceeded?.Invoke();
                 Log.Info(PaneTitle + " にファイルを設定（内容ビュー）: " + fullPath);
             }
@@ -611,8 +610,7 @@ namespace DiffXL.VIEW.Controls
             if (workbook != null && !string.IsNullOrEmpty(workbook.Path))
             {
                 _filePath = workbook.Path;
-                PathText.Text = workbook.Path;
-                PathText.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
+                ShowPath(workbook.Path);
             }
 
             PopulateSheetCombo(preferredSheetName);
@@ -647,8 +645,7 @@ namespace DiffXL.VIEW.Controls
                 ContentHost.Load(null, null, _isLeft, partnerSheet: null);
             }
 
-            PathText.Text = "（未選択）";
-            PathText.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextMuted");
+            ShowPath(null);
             _suppressSheetEvent = true;
             try
             {
@@ -659,6 +656,23 @@ namespace DiffXL.VIEW.Controls
             {
                 _suppressSheetEvent = false;
             }
+        }
+
+        /// <summary>
+        /// ヘッダーのパス表示を更新する。フォルダーとファイル名を分け、省略はフォルダー側だけで行う。
+        /// </summary>
+        /// <param name="path">フルパス（null／空なら未選択表示）</param>
+        private void ShowPath(string path)
+        {
+            bool hasPath = !string.IsNullOrEmpty(path);
+            string fileName = hasPath ? Path.GetFileName(path) : "（未選択）";
+            PathText.Text = hasPath ? path.Substring(0, path.Length - fileName.Length) : string.Empty;
+            FileNameText.Text = fileName;
+            PathPanel.ToolTip = hasPath ? path : null;
+
+            string brushKey = hasPath ? "Brush.Text" : "Brush.TextMuted";
+            PathText.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+            FileNameText.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
         }
 
         /// <summary>
@@ -879,7 +893,7 @@ namespace DiffXL.VIEW.Controls
         }
 
         /// <summary>
-        /// 開くボタン。
+        /// 開くボタン。ドロップと同じ経路でその側を差し替え、再比較させる。
         /// </summary>
         private void OpenButton_Click(object sender, RoutedEventArgs e)
         {
@@ -892,9 +906,22 @@ namespace DiffXL.VIEW.Controls
                 Title = PaneTitle + " の Excel ファイルを選択"
             };
 
-            if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            if (dialog.ShowDialog(Window.GetWindow(this)) != true)
             {
-                OpenFile(dialog.FileName);
+                return;
+            }
+
+            // ダイアログではフィルター外の名前も直接入力できるため、セッションへ渡す前に弾く
+            if (!string.Equals(Path.GetExtension(dialog.FileName), Common.ExcelExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                RaiseOpenFailed("対象形式は .xlsx のみです。");
+                return;
+            }
+
+            Action<string> handler = FileDropped;
+            if (handler != null)
+            {
+                handler(dialog.FileName);
             }
         }
 

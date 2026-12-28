@@ -36,6 +36,24 @@ namespace DiffXL.VIEW.Controls
         /// <summary>右側の内容要約。</summary>
         public string RightText { get; set; }
 
+        /// <summary>左側の内容全文（ツールチップ用）。</summary>
+        public string LeftFullText { get; set; }
+
+        /// <summary>右側の内容全文（ツールチップ用）。</summary>
+        public string RightFullText { get; set; }
+
+        /// <summary>左側に表示する内容があるか（空ツールチップの抑止用）。</summary>
+        public bool HasLeftText
+        {
+            get { return !string.IsNullOrEmpty(LeftFullText); }
+        }
+
+        /// <summary>右側に表示する内容があるか（空ツールチップの抑止用）。</summary>
+        public bool HasRightText
+        {
+            get { return !string.IsNullOrEmpty(RightFullText); }
+        }
+
         /// <summary>種類の色帯。</summary>
         public Brush KindBrush
         {
@@ -69,6 +87,12 @@ namespace DiffXL.VIEW.Controls
 
         /// <summary>右側のみの色帯（緑）。</summary>
         internal static readonly Brush RightOnlyBrush = Frozen(0xFF, 0x05, 0x96, 0x69);
+
+        /// <summary>内容列の最小幅。</summary>
+        private const double ContentColumnMinWidth = 240;
+
+        /// <summary>列幅計算で空けておくリスト左右の余白（横スクロールバーの誤表示防止）。</summary>
+        private const double ListEdgeAllowance = 8;
 
         private readonly List<DiffListRow> _allRows = new List<DiffListRow>();
         private DiffChangeFilter _filter = DiffChangeFilter.All;
@@ -249,8 +273,8 @@ namespace DiffXL.VIEW.Controls
                     break;
             }
 
-            string leftText = SummarizeBlock(pair.Left);
-            string rightText = SummarizeBlock(pair.Right);
+            string leftText = DescribeBlock(pair.Left);
+            string rightText = DescribeBlock(pair.Right);
             if (pair.Op == AlignOp.SkipLeft)
             {
                 rightText = "（対応なし）";
@@ -273,8 +297,10 @@ namespace DiffXL.VIEW.Controls
                 KindLabel = label,
                 SheetLabel = sheetLabel ?? string.Empty,
                 PositionLabel = PositionLabelOf(pair),
-                LeftText = leftText ?? string.Empty,
-                RightText = rightText ?? string.Empty
+                LeftText = Shorten(leftText),
+                RightText = Shorten(rightText),
+                LeftFullText = leftText ?? string.Empty,
+                RightFullText = rightText ?? string.Empty
             };
         }
 
@@ -313,9 +339,9 @@ namespace DiffXL.VIEW.Controls
         }
 
         /// <summary>
-        /// ブロックの 1 行要約（セルは " / " 連結、長すぎるものは切り詰める）。
+        /// ブロックの内容全文（セルは " / " 連結）。
         /// </summary>
-        internal static string SummarizeBlock(ContentStreamBlock block)
+        private static string DescribeBlock(ContentStreamBlock block)
         {
             if (block == null)
             {
@@ -358,6 +384,14 @@ namespace DiffXL.VIEW.Controls
                     break;
             }
 
+            return (text ?? string.Empty).Trim();
+        }
+
+        /// <summary>
+        /// 一覧用の 1 行要約（改行を空白にし、長すぎるものは切り詰める）。
+        /// </summary>
+        private static string Shorten(string text)
+        {
             text = (text ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
             if (text.Length > 160)
             {
@@ -388,10 +422,6 @@ namespace DiffXL.VIEW.Controls
                 }
 
                 sb.Append(cell.Text.Trim());
-                if (sb.Length > 200)
-                {
-                    break;
-                }
             }
 
             return sb.ToString();
@@ -468,6 +498,32 @@ namespace DiffXL.VIEW.Controls
             {
                 handler();
             }
+        }
+
+        /// <summary>
+        /// 内容 2 列を、固定列を除いた残り幅の半分ずつにする。
+        /// </summary>
+        private void RowsList_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!e.WidthChanged)
+            {
+                return;
+            }
+
+            double rest = RowsList.ActualWidth
+                - SystemParameters.VerticalScrollBarWidth
+                - ListEdgeAllowance
+                - ColumnWidth(KindColumn)
+                - ColumnWidth(SheetColumn)
+                - ColumnWidth(PositionColumn);
+            double width = Math.Max(ContentColumnMinWidth, Math.Floor(rest / 2));
+            LeftContentColumn.Width = width;
+            RightContentColumn.Width = width;
+        }
+
+        private static double ColumnWidth(GridViewColumn column)
+        {
+            return double.IsNaN(column.Width) ? column.ActualWidth : column.Width;
         }
 
         private void RowsList_SelectionChanged(object sender, SelectionChangedEventArgs e)

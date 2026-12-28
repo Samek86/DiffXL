@@ -317,7 +317,7 @@ namespace DiffXL.LOGIC.Diff
                 return 0;
             }
 
-            // 外側 Border margin 10 + padding 相当
+            // 外側 Border margin 8 + 枠線・padding（上下 2 ずつ）
             const double outer = 12;
             switch (block.Kind)
             {

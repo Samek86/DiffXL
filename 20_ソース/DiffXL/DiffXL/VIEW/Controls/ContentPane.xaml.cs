@@ -59,6 +59,12 @@ namespace DiffXL.VIEW.Controls
         /// <summary>スクラブ中フル生成のフレーム間隔。</summary>
         private const int ScrubFullRealizeInterval = 3;
 
+        /// <summary>本文ブロック下の余白。要素の Margin と高さ計算で必ず同じ値を使う。</summary>
+        private const double BlockGap = 8.0;
+
+        /// <summary>表の行・見出し下の余白（行ピッチを詰める）。</summary>
+        private const double TableLineGap = 2.0;
+
         /// <summary>共有レイアウト（ペア＋高さマップ）。</summary>
         private ContentStreamLayout _layout;
 
@@ -342,8 +348,8 @@ namespace DiffXL.VIEW.Controls
                 return;
             }
 
-            // テーブル行は margin 2、その他は 10
-            double margin = _layout.IsUniformHeightPair(index) ? 2.0 : 10.0;
+            // 外側の余白を除いた高さを要素へ渡す
+            double margin = _layout.IsUniformHeightPair(index) ? TableLineGap : BlockGap;
             double inner = Math.Max(8, h - margin);
             wrap.MinHeight = inner;
 
@@ -510,15 +516,14 @@ namespace DiffXL.VIEW.Controls
                 }
             }
 
-            int diffCount = _sheetDiffs.Count;
+            // 差分件数は差分一覧だけに出す（集計単位の違う件数を並べない）
             HeaderText.Text = string.Format(
                 CultureInfo.InvariantCulture,
-                "{0} · シート「{1}」 · 表示行 {2} · 対応行 {3} · 差分 {4} 件（仮想化・統一表示）",
+                "{0} · シート「{1}」 · 表示行 {2} · 対応行 {3}",
                 side,
                 SheetName ?? "（なし）",
                 selfBlocks,
-                _pairs != null ? _pairs.Count : 0,
-                diffCount);
+                _pairs != null ? _pairs.Count : 0);
 
             RebuildStream();
             Action loaded = ContentLoaded;
@@ -780,7 +785,7 @@ namespace DiffXL.VIEW.Controls
                 }
 
                 bool selected = kv.Key == index;
-                ApplyBorderChrome(border, selected, IsGapBorder(border));
+                ApplyBorderChrome(border, selected, IsGapBorder(border), IsTableLinePair(kv.Key));
             }
         }
 
@@ -801,14 +806,49 @@ namespace DiffXL.VIEW.Controls
             return c.R == 0xF3 && c.G == 0xF4 && c.B == 0xF6;
         }
 
-        private static void ApplyBorderChrome(Border border, bool selected, bool isGap)
+        /// <summary>
+        /// 表の行・見出しのペアか（左右どちらかが該当すれば true）。
+        /// </summary>
+        private bool IsTableLinePair(int index)
+        {
+            if (_pairs == null || index < 0 || index >= _pairs.Count || _pairs[index] == null)
+            {
+                return false;
+            }
+
+            return IsTableLine(_pairs[index].Left) || IsTableLine(_pairs[index].Right);
+        }
+
+        private static bool IsTableLine(ContentStreamBlock block)
+        {
+            return block != null
+                && (block.Kind == ContentBlockKind.TableRow || block.Kind == ContentBlockKind.TableHeader);
+        }
+
+        /// <summary>
+        /// 枠線の太さと内側余白。選択で枠が太くなる分だけ余白を減らし、合計（＝中身の領域）を変えない。
+        /// </summary>
+        private static void ApplyBorderMetrics(Border border, bool selected, bool isTableLine)
+        {
+            border.BorderThickness = new Thickness(selected ? 2 : 1);
+            if (isTableLine)
+            {
+                border.Padding = selected ? new Thickness(1, 0, 1, 0) : new Thickness(2, 1, 2, 1);
+            }
+            else
+            {
+                border.Padding = new Thickness(selected ? 0 : 1);
+            }
+        }
+
+        private static void ApplyBorderChrome(Border border, bool selected, bool isGap, bool isTableLine)
         {
             border.BorderBrush = selected
                 ? new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB))
                 : (isGap
                     ? new SolidColorBrush(Color.FromRgb(0xD1, 0xD5, 0xDB))
                     : new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)));
-            border.BorderThickness = new Thickness(selected ? 3 : 1);
+            ApplyBorderMetrics(border, selected, isTableLine);
             if (selected)
             {
                 border.Background = new SolidColorBrush(Color.FromRgb(0xEF, 0xF6, 0xFF));
@@ -1272,8 +1312,8 @@ namespace DiffXL.VIEW.Controls
             return new Border
             {
                 Tag = index,
-                Height = Math.Max(8, h - 8),
-                Margin = new Thickness(0, 0, 0, 8),
+                Height = Math.Max(8, h - BlockGap),
+                Margin = new Thickness(0, 0, 0, BlockGap),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
@@ -1330,7 +1370,7 @@ namespace DiffXL.VIEW.Controls
 
                 if (h > 1)
                 {
-                    double margin = _layout.IsUniformHeightPair(kv.Key) ? 2.0 : 10.0;
+                    double margin = _layout.IsUniformHeightPair(kv.Key) ? TableLineGap : BlockGap;
                     h += margin;
                     if (_layout.TryUpdateHeight(kv.Key, h))
                     {
@@ -1417,10 +1457,7 @@ namespace DiffXL.VIEW.Controls
             bool isGap = self == null;
 
             FrameworkElement blockUi;
-            bool tableRowPair = (self != null && self.Kind == ContentBlockKind.TableRow)
-                || (partner != null && partner.Kind == ContentBlockKind.TableRow)
-                || (self != null && self.Kind == ContentBlockKind.TableHeader)
-                || (partner != null && partner.Kind == ContentBlockKind.TableHeader);
+            bool tableRowPair = IsTableLinePair(index);
 
             if (isGap && partner != null && partner.Kind == ContentBlockKind.TableRow)
             {
@@ -1450,25 +1487,24 @@ namespace DiffXL.VIEW.Controls
                 Tag = index,
                 // テーブル行は行間を詰めて左右同じピッチにする
                 Margin = tableRowPair
-                    ? new Thickness(0, 0, 0, 2)
-                    : new Thickness(0, 0, 0, 10),
+                    ? new Thickness(0, 0, 0, TableLineGap)
+                    : new Thickness(0, 0, 0, BlockGap),
                 BorderBrush = isGap
                     ? new SolidColorBrush(Color.FromRgb(0xD1, 0xD5, 0xDB))
                     : new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)),
-                BorderThickness = new Thickness(tableRowPair ? 1 : 1),
                 CornerRadius = new CornerRadius(tableRowPair ? 3 : 6),
                 Background = isGap
                     ? new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6))
                     : new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)),
-                Child = blockUi,
-                Padding = tableRowPair ? new Thickness(2, 1, 2, 1) : new Thickness(0)
+                Child = blockUi
             };
 
+            ApplyBorderMetrics(wrap, selected: false, isTableLine: tableRowPair);
             ApplyForcedHeight(wrap, index);
 
             if (index == _selectedPairIndex)
             {
-                ApplyBorderChrome(wrap, selected: true, isGap: isGap);
+                ApplyBorderChrome(wrap, selected: true, isGap: isGap, isTableLine: tableRowPair);
             }
 
             return wrap;
@@ -1752,7 +1788,7 @@ namespace DiffXL.VIEW.Controls
                 var cellBorder = new Border
                 {
                     MinWidth = 48,
-                    Margin = new Thickness(0, 0, 3, 0),
+                    Margin = new Thickness(0, 0, 4, 0),
                     Padding = new Thickness(6, 3, 6, 3),
                     Background = cellBg,
                     BorderBrush = Frozen(0xFF, 0xE5, 0xE7, 0xEB),
@@ -1903,9 +1939,19 @@ namespace DiffXL.VIEW.Controls
                 FontSize = 12,
                 TextWrapping = TextWrapping.Wrap
             });
+
+            string note = detail + " · 対応を保つための空き行";
+            if (partner != null && partner.Kind == ContentBlockKind.TableHeader)
+            {
+                // 見出し行は高さ固定で 2 行入らないため、補足はツールチップに出す
+                panel.Background = Brushes.Transparent;
+                panel.ToolTip = note;
+                return panel;
+            }
+
             panel.Children.Add(new TextBlock
             {
-                Text = detail + " · 対応を保つための空き行",
+                Text = note,
                 Foreground = new SolidColorBrush(Color.FromRgb(0x6B, 0x72, 0x80)),
                 FontSize = 11,
                 Margin = new Thickness(0, 4, 0, 0),

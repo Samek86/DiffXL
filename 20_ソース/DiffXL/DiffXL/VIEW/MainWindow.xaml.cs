@@ -17,7 +17,6 @@ using DiffXL.LOGIC.Diff;
 using DiffXL.VIEW;
 using DiffXL.VIEW.Controls;
 using DiffXL.VIEW.Dialogs;
-using Microsoft.Win32;
 using CompareOptions = DiffXL.LOGIC.Diff.CompareOptions;
 
 namespace DiffXL
@@ -83,7 +82,7 @@ namespace DiffXL
         private bool _suppressPairComboEvent;
 
         /// <summary>
-        /// ペインへのドロップでその側のファイルだけ差し替えて再比較する。
+        /// ペインへのドロップまたは「開く」で、その側のファイルだけ差し替えて再比較する。
         /// </summary>
         private async void OnPaneFileDropped(bool isLeft, string path)
         {
@@ -117,11 +116,6 @@ namespace DiffXL
             if (StatusText != null)
             {
                 StatusText.Text = message;
-            }
-
-            if (FooterText != null)
-            {
-                FooterText.Text = message;
             }
         }
 
@@ -572,44 +566,6 @@ namespace DiffXL
             }
 
             return list;
-        }
-
-        /// <summary>
-        /// 左差し替え。
-        /// </summary>
-        private async void BtnReplaceLeft_Click(object sender, RoutedEventArgs e)
-        {
-            string path = PickXlsx("左のファイルを差し替え");
-            if (path == null)
-            {
-                return;
-            }
-
-            _session.LeftPath = path;
-            LeftPane.OpenFile(path);
-            if (LeftPane.IsOpen)
-            {
-                await RunCompareOnlyAsync();
-            }
-        }
-
-        /// <summary>
-        /// 右差し替え。
-        /// </summary>
-        private async void BtnReplaceRight_Click(object sender, RoutedEventArgs e)
-        {
-            string path = PickXlsx("右のファイルを差し替え");
-            if (path == null)
-            {
-                return;
-            }
-
-            _session.RightPath = path;
-            RightPane.OpenFile(path);
-            if (RightPane.IsOpen)
-            {
-                await RunCompareOnlyAsync();
-            }
         }
 
         /// <summary>
@@ -1654,7 +1610,7 @@ namespace DiffXL
             JumpToPairIndex(pairIndex);
             if (StatusText != null)
             {
-                StatusText.Text = string.Empty;
+                StatusText.Text = "準備完了";
             }
         }
 
@@ -1802,6 +1758,11 @@ namespace DiffXL
             }
         }
 
+        private void BtnSearch_Click(object sender, RoutedEventArgs e)
+        {
+            ShowSearchBar();
+        }
+
         private void BtnSearchClose_Click(object sender, RoutedEventArgs e)
         {
             HideSearchBar();
@@ -1869,6 +1830,11 @@ namespace DiffXL
             UpdateSearchCountText();
         }
 
+        /// <summary>
+        /// ブロック自身の内容に query が含まれるか。
+        /// 展開後の表行・見出しも Table（表全体）を参照しているため、表全体を調べるのは
+        /// 未展開の Table ブロックだけにする（行は自分の Cells だけで判定する）。
+        /// </summary>
         private static bool BlockContains(ContentStreamBlock block, string query)
         {
             if (block == null)
@@ -1894,7 +1860,7 @@ namespace DiffXL
                 return true;
             }
 
-            if (block.Table != null && block.Table.Rows != null)
+            if (block.Kind == ContentBlockKind.Table && block.Table != null && block.Table.Rows != null)
             {
                 foreach (IList<CellContent> row in block.Table.Rows)
                 {
@@ -3639,23 +3605,13 @@ namespace DiffXL
             int total = changed + leftOnly + rightOnly + structure;
             StatusDiffText.Text = string.Format(
                 CultureInfo.InvariantCulture,
-                "合計 {0}　変更 {1}　左側のみ {2}　右側のみ {3}　画像 {4}　構造 {5}",
+                "ブック全体: 合計 {0}　変更 {1}　左側のみ {2}　右側のみ {3}　画像 {4}　構造 {5}",
                 total,
                 changed,
                 leftOnly,
                 rightOnly,
                 image,
                 structure);
-            UpdateFooterOpenState();
-        }
-
-        /// <summary>
-        /// フッタの読み込み状態（一文字表記は使わない）。
-        /// </summary>
-        private void UpdateFooterOpenState()
-        {
-            FooterText.Text = "左側: " + (LeftPane != null && LeftPane.IsOpen ? "読み込み済み" : "未選択")
-                + " / 右側: " + (RightPane != null && RightPane.IsOpen ? "読み込み済み" : "未選択");
         }
 
         /// <summary>
@@ -3700,7 +3656,6 @@ namespace DiffXL
         private void OnPaneOpened()
         {
             AttachScrollSync();
-            UpdateFooterOpenState();
         }
 
         private void OnPaneOpenFailed(string message)
@@ -3715,9 +3670,8 @@ namespace DiffXL
             Startup.Visibility = Visibility.Visible;
             Startup.Reset();
             MainCompareRoot.Visibility = Visibility.Collapsed;
-            StatusText.Text = string.Empty;
+            StatusText.Text = "ファイルを選択してください";
             StatusDiffText.Text = "差分 —";
-            FooterText.Text = "ファイルを選択してください";
         }
 
         private void ShowMainCompare()
@@ -3784,18 +3738,6 @@ namespace DiffXL
                     ? MahApps.Metro.IconPacks.PackIconPhosphorIconsKind.HighlighterCircle
                     : MahApps.Metro.IconPacks.PackIconPhosphorIconsKind.EyeSlash;
             }
-        }
-
-        private static string PickXlsx(string title)
-        {
-            var dialog = new OpenFileDialog
-            {
-                Filter = "Excel ブック (*.xlsx)|*.xlsx",
-                DefaultExt = ".xlsx",
-                CheckFileExists = true,
-                Title = title
-            };
-            return dialog.ShowDialog() == true ? dialog.FileName : null;
         }
 
         private void Window_Closing(object sender, CancelEventArgs e)

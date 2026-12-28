@@ -118,14 +118,34 @@
                         </ContentPresenter>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!--  OFF のホバー／押下  -->
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#FFFFFFFF" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#FF2563EB" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#FFDBEAFE" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#FF2563EB" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="#FF1D4ED8" />
                             <Setter Property="Foreground" Value="#FFFFFFFF" />
                         </Trigger>
+                        <!--  ON のホバー／押下（IsChecked より後に置いて上書きする）  -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="IsMouseOver" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="#FF1D4ED8" />
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="IsPressed" Value="True" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Bd" Property="Background" Value="#FF1E40AF" />
+                        </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
                         </Trigger>
@@ -232,7 +252,9 @@
         <Setter Property="Foreground" Value="#FF111827" />
         <Setter Property="BorderBrush" Value="#FFD1D5DB" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="8,6" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="CaretBrush" Value="#FF111827" />
         <Setter Property="FontFamily" Value="{StaticResource Font.App}" />
         <Setter Property="FontSize" Value="13" />
@@ -246,9 +268,9 @@
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="6"
                         SnapsToDevicePixels="True">
+                        <!--  Padding は TextBox 本体が PART_ContentHost に適用する（Margin で二重に掛けない）  -->
                         <ScrollViewer
                             x:Name="PART_ContentHost"
-                            Margin="{TemplateBinding Padding}"
                             Focusable="False"
                             HorizontalScrollBarVisibility="Hidden"
                             VerticalScrollBarVisibility="Hidden" />
@@ -278,6 +300,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,5" />
         <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FontFamily" Value="{StaticResource Font.App}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
@@ -509,6 +532,35 @@
         <Setter Property="Foreground" Value="#FF6B7280" />
         <Setter Property="FontFamily" Value="{StaticResource Font.App}" />
         <Setter Property="Padding" Value="8,4" />
+    </Style>
+
+    <!--  ステータスバーの区切り線（テーマ既定の濃色線を使わない）  -->
+    <Style x:Key="StatusBarSeparatorStyle" TargetType="Separator">
+        <Setter Property="OverridesDefaultStyle" Value="True" />
+        <Setter Property="Background" Value="{StaticResource Brush.Border}" />
+        <Setter Property="Margin" Value="8,4" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Rectangle Width="1" Fill="{TemplateBinding Background}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  ペイン分割線: 掴めることがホバーで分かるようにする  -->
+    <Style x:Key="PaneSplitterStyle" TargetType="GridSplitter">
+        <Setter Property="Background" Value="{StaticResource Brush.Border}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{StaticResource Brush.Accent}" />
+            </Trigger>
+            <Trigger Property="IsDragging" Value="True">
+                <Setter Property="Background" Value="{StaticResource Brush.Accent}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="CardBorderStyle" TargetType="Border">

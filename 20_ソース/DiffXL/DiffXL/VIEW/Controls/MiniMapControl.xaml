@@ -60,7 +60,7 @@
                 HorizontalAlignment="Center"
                 FontSize="11"
                 Foreground="#FF374151"
-                Text="ドラッグでスクロール"
+                Text="ドラッグで&#x0a;スクロール"
                 TextAlignment="Center"
                 TextWrapping="Wrap" />
         </StackPanel>

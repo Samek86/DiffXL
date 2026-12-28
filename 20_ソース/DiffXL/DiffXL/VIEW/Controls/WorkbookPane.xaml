@@ -47,15 +47,28 @@
                         Text="{Binding PaneTitle, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                 </StackPanel>
 
-                <TextBlock
-                    x:Name="PathText"
+                <!-- 幅が足りないときはフォルダーだけを省略し、ファイル名は残す -->
+                <DockPanel
+                    x:Name="PathPanel"
                     Grid.Column="1"
                     Margin="0,0,8,0"
+                    HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    TextTrimming="CharacterEllipsis"
-                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                    Text="（未選択）"
-                    Foreground="{StaticResource Brush.TextMuted}" />
+                    Background="Transparent">
+                    <TextBlock
+                        x:Name="FileNameText"
+                        DockPanel.Dock="Right"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        Text="（未選択）"
+                        Foreground="{StaticResource Brush.TextMuted}" />
+                    <TextBlock
+                        x:Name="PathText"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
+                        Text=""
+                        Foreground="{StaticResource Brush.TextMuted}" />
+                </DockPanel>
 
                 <ComboBox
                     x:Name="SheetCombo"
@@ -64,8 +77,16 @@
                     Margin="0,0,8,0"
                     VerticalAlignment="Center"
                     IsEnabled="False"
-                    ToolTip="ツールバーのシート対応に合わせて左右が切り替わります"
-                    SelectionChanged="SheetCombo_SelectionChanged" />
+                    SelectionChanged="SheetCombo_SelectionChanged">
+                    <ComboBox.ToolTip>
+                        <ToolTip DataContext="{Binding PlacementTarget, RelativeSource={RelativeSource Self}}">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" Text="{Binding SelectedItem}" />
+                                <TextBlock Text="ツールバーのシート対応に合わせて左右が切り替わります" />
+                            </StackPanel>
+                        </ToolTip>
+                    </ComboBox.ToolTip>
+                </ComboBox>
 
                 <Button
                     x:Name="OpenButton"
