@@ -51,7 +51,7 @@ namespace DiffXL.VIEW.Controls
     public partial class ContentPane : UserControl
     {
         /// <summary>ビューポート外バッファ行数。</summary>
-        private const int RealizeBuffer = 12;
+        private const int RealizeBuffer = 6;
 
         /// <summary>スクラブ中にフル行生成を許可する index 移動量。</summary>
         private const int ScrubIndexDeltaForFull = 6;
@@ -121,6 +121,7 @@ namespace DiffXL.VIEW.Controls
             public Brush OffMarkerBrush;
             public Brush OnBorderBrush;
             public Brush OffBorderBrush;
+            public int OwnerIndex = -1;
         }
 
         /// <summary>スクロール同期中の再入防止。</summary>
@@ -128,6 +129,19 @@ namespace DiffXL.VIEW.Controls
 
         /// <summary>仮想化更新中（スペーサ変更の ScrollChanged 抑制）。</summary>
         private bool _suppressVirtualize;
+
+        /// <summary>実測高さを記録済みの index（再実測の無駄を避ける）。</summary>
+        private readonly HashSet<int> _measuredIndices = new HashSet<int>();
+
+        /// <summary>CaptureMeasuredHeights の BeginInvoke が予約済みか。</summary>
+        private bool _heightCapturePending;
+
+        /// <summary>変更セル用ブラシのキャッシュ（設定読み直しは行生成ごとに行わない）。</summary>
+        private Brush _cachedChangeBrush;
+
+        /// <summary>セル文字フォント（行生成ごとの確保を避ける）。</summary>
+        private static readonly FontFamily CellFontFamily =
+            new FontFamily("Consolas, Yu Gothic UI, sans-serif");
 
         /// <summary>現在選択中のペア index（-1=なし）。</summary>
         private int _selectedPairIndex = -1;
@@ -205,6 +219,43 @@ namespace DiffXL.VIEW.Controls
         /// 縦スクロール比率 0..1 が変化した（ユーザー操作）。
         /// </summary>
         public event Action<double> VerticalScrollRatioChanged;
+
+        /// <summary>
+        /// 横スクロールオフセットが変化した（ユーザー操作。左右同期用）。
+        /// </summary>
+        public event Action<double> HorizontalScrollOffsetChanged;
+
+        /// <summary>現在の横スクロールオフセット。</summary>
+        public double HorizontalScrollOffset
+        {
+            get { return StreamScroll != null ? StreamScroll.HorizontalOffset : 0; }
+        }
+
+        /// <summary>
+        /// 横スクロール位置を設定する（同期用。イベントは出さない）。
+        /// </summary>
+        public void SetHorizontalScrollOffset(double offset)
+        {
+            if (StreamScroll == null)
+            {
+                return;
+            }
+
+            if (Math.Abs(StreamScroll.HorizontalOffset - offset) < 0.5)
+            {
+                return;
+            }
+
+            _suppressScrollEvent = true;
+            try
+            {
+                StreamScroll.ScrollToHorizontalOffset(Math.Max(0, offset));
+            }
+            finally
+            {
+                _suppressScrollEvent = false;
+            }
+        }
 
         /// <summary>
         /// 画像ハイライト表示中か。
@@ -1111,6 +1162,8 @@ namespace DiffXL.VIEW.Controls
         {
             _realized.Clear();
             _placeholderIndices.Clear();
+            _measuredIndices.Clear();
+            _cachedChangeBrush = null;
             _imagePairViews.Clear();
             _cellHighlightChromes.Clear();
             _tableDiffGrids.Clear();
@@ -1191,7 +1244,7 @@ namespace DiffXL.VIEW.Controls
                     FrameworkElement el;
                     if (_realized.TryGetValue(idx, out el))
                     {
-                        DetachImageViews(el);
+                        DetachImageViews(el, idx);
                         _realized.Remove(idx);
                     }
 
@@ -1217,27 +1270,49 @@ namespace DiffXL.VIEW.Controls
                     }
                     else if (isPh && allowFullCreate)
                     {
-                        DetachImageViews(_realized[i]);
+                        DetachImageViews(_realized[i], i);
                         _realized[i] = CreatePairElement(i);
                         _placeholderIndices.Remove(i);
                     }
                     else if (replacePlaceholders && isPh)
                     {
-                        DetachImageViews(_realized[i]);
+                        DetachImageViews(_realized[i], i);
                         _realized[i] = CreatePairElement(i);
                         _placeholderIndices.Remove(i);
                     }
                 }
 
-                // 表示順に積み直し
-                ViewportHost.Children.Clear();
+                // 表示順に積む。既に正しい位置にある要素は触らない
+                // （Clear+再追加は全要素の再レイアウトを招きスクロールが重くなる）。
+                int childPos = 0;
                 for (int i = first; i <= last; i++)
                 {
                     FrameworkElement el;
-                    if (_realized.TryGetValue(i, out el) && el != null)
+                    if (!_realized.TryGetValue(i, out el) || el == null)
                     {
-                        ViewportHost.Children.Add(el);
+                        continue;
                     }
+
+                    if (childPos < ViewportHost.Children.Count
+                        && ReferenceEquals(ViewportHost.Children[childPos], el))
+                    {
+                        childPos++;
+                        continue;
+                    }
+
+                    int existing = ViewportHost.Children.IndexOf(el);
+                    if (existing >= 0)
+                    {
+                        ViewportHost.Children.RemoveAt(existing);
+                    }
+
+                    ViewportHost.Children.Insert(childPos, el);
+                    childPos++;
+                }
+
+                while (ViewportHost.Children.Count > childPos)
+                {
+                    ViewportHost.Children.RemoveAt(ViewportHost.Children.Count - 1);
                 }
 
                 double top = _layout.OffsetOf(first);
@@ -1271,12 +1346,27 @@ namespace DiffXL.VIEW.Controls
                 _suppressVirtualize = false;
             }
 
-            // 実測高さでマップ補正（スクラブ中は抑制）
-            if (!_suppressHeightCapture)
+            // 実測高さでマップ補正（スクラブ中は抑制）。
+            // 未実測の要素があるときだけ、一度だけ予約する。
+            if (!_suppressHeightCapture && !_heightCapturePending)
             {
-                Dispatcher.BeginInvoke(
-                    System.Windows.Threading.DispatcherPriority.Loaded,
-                    new Action(CaptureMeasuredHeights));
+                bool needsMeasure = false;
+                foreach (int key in _realized.Keys)
+                {
+                    if (!_placeholderIndices.Contains(key) && !_measuredIndices.Contains(key))
+                    {
+                        needsMeasure = true;
+                        break;
+                    }
+                }
+
+                if (needsMeasure)
+                {
+                    _heightCapturePending = true;
+                    Dispatcher.BeginInvoke(
+                        System.Windows.Threading.DispatcherPriority.Loaded,
+                        new Action(CaptureMeasuredHeights));
+                }
             }
         }
 
@@ -1332,6 +1422,7 @@ namespace DiffXL.VIEW.Controls
 
         private void CaptureMeasuredHeights()
         {
+            _heightCapturePending = false;
             if (_suppressHeightCapture)
             {
                 return;
@@ -1351,10 +1442,12 @@ namespace DiffXL.VIEW.Controls
             bool changed = false;
             foreach (KeyValuePair<int, FrameworkElement> kv in _realized)
             {
-                if (_placeholderIndices.Contains(kv.Key))
+                if (_placeholderIndices.Contains(kv.Key) || _measuredIndices.Contains(kv.Key))
                 {
                     continue;
                 }
+
+                _measuredIndices.Add(kv.Key);
 
                 FrameworkElement el = kv.Value;
                 if (el == null)
@@ -1384,18 +1477,22 @@ namespace DiffXL.VIEW.Controls
                 ApplyRealizedHeightsFromMap();
                 UpdateSpacersForRealizedRange();
             }
-            else
-            {
-                // マップは変わらなくても、初回レイアウト後に強制高を当てる
-                ApplyRealizedHeightsFromMap();
-            }
         }
 
-        private void DetachImageViews(FrameworkElement el)
+        private void DetachImageViews(FrameworkElement el, int ownerIndex)
         {
             if (el == null)
             {
                 return;
+            }
+
+            // セル強調は所有 index で引く（全件走査+祖先辿りを避ける）
+            for (int i = _cellHighlightChromes.Count - 1; i >= 0; i--)
+            {
+                if (_cellHighlightChromes[i].OwnerIndex == ownerIndex)
+                {
+                    _cellHighlightChromes.RemoveAt(i);
+                }
             }
 
             for (int i = _imagePairViews.Count - 1; i >= 0; i--)
@@ -1404,22 +1501,6 @@ namespace DiffXL.VIEW.Controls
                 if (v != null && IsDescendant(el, v))
                 {
                     _imagePairViews.RemoveAt(i);
-                }
-            }
-
-            for (int i = _cellHighlightChromes.Count - 1; i >= 0; i--)
-            {
-                CellHighlightChrome c = _cellHighlightChromes[i];
-                if (c == null)
-                {
-                    _cellHighlightChromes.RemoveAt(i);
-                    continue;
-                }
-
-                if ((c.Target != null && IsDescendant(el, c.Target))
-                    || (c.Marker != null && IsDescendant(el, c.Marker)))
-                {
-                    _cellHighlightChromes.RemoveAt(i);
                 }
             }
 
@@ -1462,7 +1543,7 @@ namespace DiffXL.VIEW.Controls
             if (isGap && partner != null && partner.Kind == ContentBlockKind.TableRow)
             {
                 // テーブル行ギャップは「1 行分」の表 UI（大きな説明ブロックにしない）
-                blockUi = (FrameworkElement)CreateTableRowUi(pair, self: null, partner);
+                blockUi = (FrameworkElement)CreateTableRowUi(pair, self: null, partner, index);
             }
             else if (isGap)
             {
@@ -1471,7 +1552,7 @@ namespace DiffXL.VIEW.Controls
             else if (self.Kind == ContentBlockKind.TableRow)
             {
                 // 余白を増やさず 1 行高に揃える
-                blockUi = (FrameworkElement)CreateTableRowUi(pair, self, partner);
+                blockUi = (FrameworkElement)CreateTableRowUi(pair, self, partner, index);
             }
             else if (self.Kind == ContentBlockKind.TableHeader)
             {
@@ -1490,12 +1571,12 @@ namespace DiffXL.VIEW.Controls
                     ? new Thickness(0, 0, 0, TableLineGap)
                     : new Thickness(0, 0, 0, BlockGap),
                 BorderBrush = isGap
-                    ? new SolidColorBrush(Color.FromRgb(0xD1, 0xD5, 0xDB))
-                    : new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB)),
+                    ? Frozen(0xFF, 0xD1, 0xD5, 0xDB)
+                    : Frozen(0xFF, 0xE5, 0xE7, 0xEB),
                 CornerRadius = new CornerRadius(tableRowPair ? 3 : 6),
                 Background = isGap
-                    ? new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6))
-                    : new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)),
+                    ? Frozen(0xFF, 0xF3, 0xF4, 0xF6)
+                    : Frozen(0xFF, 0xFF, 0xFF, 0xFF),
                 Child = blockUi
             };
 
@@ -1653,7 +1734,8 @@ namespace DiffXL.VIEW.Controls
         private UIElement CreateTableRowUi(
             ContentStreamPair pair,
             ContentStreamBlock self,
-            ContentStreamBlock partner)
+            ContentStreamBlock partner,
+            int ownerIndex = -1)
         {
             IList<CellContent> selfCells = self != null ? self.Cells : null;
             IList<CellContent> leftCells = _isLeft ? selfCells : (partner != null ? partner.Cells : null);
@@ -1755,7 +1837,7 @@ namespace DiffXL.VIEW.Controls
             rowPanel.Children.Add(markerBlock);
 
             var cellsPanel = new StackPanel { Orientation = Orientation.Horizontal };
-            Brush changeBrush = CreateCellChangeBrush();
+            Brush changeBrush = _cachedChangeBrush ?? (_cachedChangeBrush = CreateCellChangeBrush());
             Brush normalCellBrush = Frozen(0xFF, 0xF9, 0xFA, 0xFB);
 
             for (int c = 0; c < colCount; c++)
@@ -1798,9 +1880,10 @@ namespace DiffXL.VIEW.Controls
                     {
                         Text = text,
                         Foreground = textFg,
-                        FontFamily = new FontFamily("Consolas, Yu Gothic UI, sans-serif"),
+                        FontFamily = CellFontFamily,
                         FontSize = 12,
-                        TextWrapping = TextWrapping.NoWrap
+                        TextWrapping = TextWrapping.NoWrap,
+                        VerticalAlignment = VerticalAlignment.Top
                     }
                 };
                 if (changed && !isGap)
@@ -1809,7 +1892,8 @@ namespace DiffXL.VIEW.Controls
                     {
                         Target = cellBorder,
                         OnBrush = changeBrush,
-                        OffBrush = normalCellBrush
+                        OffBrush = normalCellBrush,
+                        OwnerIndex = ownerIndex
                     });
                 }
 
@@ -1832,6 +1916,7 @@ namespace DiffXL.VIEW.Controls
             {
                 _cellHighlightChromes.Add(new CellHighlightChrome
                 {
+                    OwnerIndex = ownerIndex,
                     Target = outer,
                     OnBorderBrush = rowBorderOn,
                     OffBorderBrush = rowBorderOff,
@@ -2291,6 +2376,15 @@ namespace DiffXL.VIEW.Controls
             if (_suppressScrollEvent)
             {
                 return;
+            }
+
+            if (Math.Abs(e.HorizontalChange) >= 0.01)
+            {
+                Action<double> hHandler = HorizontalScrollOffsetChanged;
+                if (hHandler != null)
+                {
+                    hHandler(StreamScroll.HorizontalOffset);
+                }
             }
 
             // 左右同期イベントは「オフセットが動いたとき」だけ。

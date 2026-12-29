@@ -192,6 +192,16 @@ namespace DiffXL
             // 内容ストリーム（統一リスト）の左右スクロール同期
             LeftPane.ContentScrollRatioChanged += OnLeftContentScrollRatioChanged;
             RightPane.ContentScrollRatioChanged += OnRightContentScrollRatioChanged;
+            // 横スクロールも同じ位置へ同期
+            if (LeftPane.ContentHostControl != null)
+            {
+                LeftPane.ContentHostControl.HorizontalScrollOffsetChanged += OnLeftHorizontalScrollChanged;
+            }
+
+            if (RightPane.ContentHostControl != null)
+            {
+                RightPane.ContentHostControl.HorizontalScrollOffsetChanged += OnRightHorizontalScrollChanged;
+            }
             if (LeftPane.ContentHostControl != null)
             {
                 LeftPane.ContentHostControl.KindFilterChanged += OnContentKindFilterChanged;
@@ -2220,6 +2230,53 @@ namespace DiffXL
             finally
             {
                 _syncingContentScroll = false;
+            }
+        }
+
+        /// <summary>横スクロール同期の再入防止。</summary>
+        private bool _syncingHorizontalScroll;
+
+        /// <summary>
+        /// 左の横スクロール → 右へ同じオフセットで同期。
+        /// </summary>
+        private void OnLeftHorizontalScrollChanged(double offset)
+        {
+            SyncHorizontalScroll(RightPane, offset);
+        }
+
+        /// <summary>
+        /// 右の横スクロール → 左へ同じオフセットで同期。
+        /// </summary>
+        private void OnRightHorizontalScrollChanged(double offset)
+        {
+            SyncHorizontalScroll(LeftPane, offset);
+        }
+
+        private void SyncHorizontalScroll(DiffXL.VIEW.Controls.WorkbookPane pane, double offset)
+        {
+            if (_syncingHorizontalScroll || pane == null)
+            {
+                return;
+            }
+
+            if (AppSettings.Current.Ui != null && !AppSettings.Current.Ui.SyncScroll)
+            {
+                return;
+            }
+
+            if (pane.ContentHostControl == null)
+            {
+                return;
+            }
+
+            _syncingHorizontalScroll = true;
+            try
+            {
+                pane.ContentHostControl.SetHorizontalScrollOffset(offset);
+            }
+            finally
+            {
+                _syncingHorizontalScroll = false;
             }
         }
 

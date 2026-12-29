@@ -325,8 +325,9 @@ namespace DiffXL.LOGIC.Diff
                     // 見出し 1 ブロック分（左右で同じ固定高）
                     return 44;
                 case ContentBlockKind.TableRow:
-                    // テーブル 1 行分（ギャップも同じ高に揃える）
-                    return 36;
+                    // テーブル 1 行分（ギャップも同じ高に揃える）。
+                    // セル内改行の分だけ高くする（強制高で切れないように）。
+                    return 36 + (MaxCellLines(block.Cells) - 1) * 17;
                 case ContentBlockKind.Table:
                     {
                         int rows = block.Table != null && block.Table.Rows != null
@@ -348,6 +349,43 @@ namespace DiffXL.LOGIC.Diff
                 default:
                     return outer + 48;
             }
+        }
+
+        /// <summary>
+        /// セル群の最大行数（セル内改行 \n の数 + 1）。最低 1。
+        /// </summary>
+        public static int MaxCellLines(IList<CellContent> cells)
+        {
+            int max = 1;
+            if (cells == null)
+            {
+                return max;
+            }
+
+            for (int i = 0; i < cells.Count; i++)
+            {
+                string text = cells[i] != null ? cells[i].Text : null;
+                if (string.IsNullOrEmpty(text))
+                {
+                    continue;
+                }
+
+                int lines = 1;
+                for (int j = 0; j < text.Length; j++)
+                {
+                    if (text[j] == '\n')
+                    {
+                        lines++;
+                    }
+                }
+
+                if (lines > max)
+                {
+                    max = lines;
+                }
+            }
+
+            return max;
         }
 
         private static double EstimateImageHeight(EmbeddedImage image)
