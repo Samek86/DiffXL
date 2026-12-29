@@ -1,9 +1,11 @@
 # DiffXL
 
+<p align="center"><img src="assets/logo.png" width="128" alt="DiffXL logo"></p>
+
 **2 つの Excel（`.xlsx`）の内容を並べて、どこが違うかを見抜く** Windows デスクトップアプリです。
 
 [![Status](https://img.shields.io/badge/status-beta-yellow)](https://github.com/Samek86/DiffXL)
-[![Version](https://img.shields.io/badge/version-0.2.0--beta.4-orange)](./VERSION)
+[![Version](https://img.shields.io/badge/version-0.2.0--beta.5-orange)](./VERSION)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-blue)](#動作環境)
 [![Excel](https://img.shields.io/badge/Excel-not%20required-brightgreen)](#動作環境)
 
