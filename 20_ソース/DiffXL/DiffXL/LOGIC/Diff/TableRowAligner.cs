@@ -521,7 +521,85 @@ namespace DiffXL.LOGIC.Diff
                 return 0;
             }
 
-            return (double)equal / compared;
+            double positional = (double)equal / compared;
+
+            // 列位置がずれていても内容が同じセルが多ければ同一行とみなす。
+            // 例: 説明セルが 2 列ずれ、後半の数値だけ変わった行は
+            // 位置一致だけだと 0.36 程度で削除+追加になってしまう。
+            // 非空セルの多重集合一致（位置不問）と、長い説明セルの一致を
+            // 重く見る長さ重み付き一致の大きい方を使う。
+            double bag = BagSimilarity(leftRow, rightRow, rules);
+            return Math.Max(positional, bag);
+        }
+
+        /// <summary>
+        /// 非空セル内容の多重集合一致率（列位置不問）。
+        /// 一致したセルの文字数（上限 40）で重み付けした率と、
+        /// 単純なセル数一致率の大きい方を返す。
+        /// </summary>
+        private static double BagSimilarity(
+            IList<CellContent> leftRow,
+            IList<CellContent> rightRow,
+            CompareRules rules)
+        {
+            var rightCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+            int rightNonEmpty = 0;
+            double rightWeight = 0;
+            if (rightRow != null)
+            {
+                for (int i = 0; i < rightRow.Count; i++)
+                {
+                    string t = CellTextComparer.Normalize(GetText(rightRow[i]), rules);
+                    if (t.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    rightNonEmpty++;
+                    rightWeight += Math.Min(40, t.Length);
+                    int c;
+                    rightCounts.TryGetValue(t, out c);
+                    rightCounts[t] = c + 1;
+                }
+            }
+
+            int leftNonEmpty = 0;
+            double leftWeight = 0;
+            int matched = 0;
+            double matchedWeight = 0;
+            if (leftRow != null)
+            {
+                for (int i = 0; i < leftRow.Count; i++)
+                {
+                    string t = CellTextComparer.Normalize(GetText(leftRow[i]), rules);
+                    if (t.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    leftNonEmpty++;
+                    double w = Math.Min(40, t.Length);
+                    leftWeight += w;
+                    int c;
+                    if (rightCounts.TryGetValue(t, out c) && c > 0)
+                    {
+                        rightCounts[t] = c - 1;
+                        matched++;
+                        matchedWeight += w;
+                    }
+                }
+            }
+
+            int maxCount = Math.Max(leftNonEmpty, rightNonEmpty);
+            if (maxCount < 2)
+            {
+                return 0;
+            }
+
+            double byCount = (double)matched / maxCount;
+            double maxWeight = Math.Max(leftWeight, rightWeight);
+            double byWeight = maxWeight > 0 ? matchedWeight / maxWeight : 0;
+            return Math.Max(byCount, byWeight);
         }
 
         /// <summary>

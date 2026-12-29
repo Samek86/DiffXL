@@ -28,6 +28,7 @@ class Program
         fail += Scenario12EmptyKeyColumnsEqualsAlignRows();
         fail += Scenario13PrecancelledCompareThrows();
         fail += Scenario14CompareRulesNormalization();
+        fail += Scenario15ShiftedDescriptionRowMatch();
 
         if (fail > 0)
         {
@@ -1391,6 +1392,47 @@ class Program
             RightIndex = right,
             IsMoved = moved
         };
+    }
+
+    /// <summary>
+    /// 説明セルが列ずれし後半の数値だけ変わった行は、削除+追加ではなく
+    /// 同一行 Match になる（実ファイル報告の再現）。
+    /// </summary>
+    static int Scenario15ShiftedDescriptionRowMatch()
+    {
+        string desc = "【統合・整備層】名寄せ・クレンジング・MDMによる統合処理の開発";
+        IList<IList<CellContent>> left = new List<IList<CellContent>>
+        {
+            WideRow(1, "15", "データレイク", "Snowflake", "Silver層構築（低）", "", "", "", desc, "70", "17.5", "17.5"),
+            WideRow(2, "", "データレイク", "Snowflake", "Silver層構築（中）", "", "", "", desc, "100", "25", "50"),
+            WideRow(3, "16", "データレイク", "Snowflake", "Gold層構築", "", "", "", "【活用層】BI・生成AI", "20", "5", "10")
+        };
+        IList<IList<CellContent>> right = new List<IList<CellContent>>
+        {
+            WideRow(1, "15", "データレイク", "Snowflake", "Silver層構築（低）", "", desc, "35", "8.75", "8.75", "", ""),
+            WideRow(2, "", "データレイク", "Snowflake", "Silver層構築（中）", "", desc, "50", "12.5", "25", "", ""),
+            WideRow(3, "16", "データレイク", "Snowflake", "Gold層構築", "", "", "", "【活用層】BI・生成AI", "20", "5", "10")
+        };
+
+        IList<AlignStep> steps = TableRowAligner.AlignRows(left, right);
+        AlignStep[] expected =
+        {
+            Step(AlignOp.Match, 0, 0),
+            Step(AlignOp.Match, 1, 1),
+            Step(AlignOp.Match, 2, 2)
+        };
+        return ExpectSteps("scenario15 shifted-description-row-match", steps, expected);
+    }
+
+    static IList<CellContent> WideRow(int row, params string[] texts)
+    {
+        var cells = new List<CellContent>();
+        for (int i = 0; i < texts.Length; i++)
+        {
+            cells.Add(Cell(row, i + 1, texts[i]));
+        }
+
+        return cells;
     }
 
     static IList<CellContent> Row2(int row, string a, string b)
