@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+## [0.2.0-beta.4] - 2026-12-29
+
 ### Fixed
 
 - スクロールの重さを改善（仮想化バッファ縮小、要素の差分更新、実測高さの再計測抑制、ブラシ/フォントのキャッシュ）
@@ -123,7 +125,8 @@
 - 本バージョンは **ベータ版** です。API・比較結果・UI は今後変更される可能性があります。
 - 対象は Windows x64 / `.xlsx` のみです（後続の 0.2.0-beta.1 で Excel 必須を撤廃）。
 
-[Unreleased]: https://github.com/Samek86/DiffXL/compare/v0.2.0-beta.3...HEAD
+[Unreleased]: https://github.com/Samek86/DiffXL/compare/v0.2.0-beta.4...HEAD
+[0.2.0-beta.4]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.4
 [0.2.0-beta.3]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.3
 [0.2.0-beta.2]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.2
 [0.2.0-beta.1]: https://github.com/Samek86/DiffXL/releases/tag/v0.2.0-beta.1
